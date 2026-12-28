@@ -82,7 +82,7 @@ php cli/joomla.php layoutsync:prune
 
 Customizer → Settings → History → **Layout Sync settings** (on Joomla also in the plugin
 manager). Changing them needs the right to manage the plugin: `manage_options` (WordPress) or
-`core.edit` on `com_plugins` (Joomla); other customizer users see them read-only.
+`core.manage` and `core.edit` on `com_plugins` (Joomla: Administrators and Super Users); other customizer users see them read-only.
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -160,7 +160,7 @@ tests/e2e/                     sandbox suites (WP-CLI, browser)
 ## Checks (all local; the e2e suites need our sandbox and YOOtheme Pro)
 
 ```
-composer check                     # Pint, PHPStan level 8, Pest (54 tests), node --test (15 JS tests)
+composer check                     # Pint, PHPStan level 8, Pest (60 tests), node --test (15 JS tests)
 bin/audit yootheme_wp_5.0.60.zip   # does this YOOtheme still have what Layout Sync relies on?
 bin/build.sh all 0.3.0             # dist/layoutsync-{wordpress,joomla}-0.3.0.zip, the Joomla update
                                    # feed (attach it to EVERY release) + SHA256SUMS;
@@ -172,6 +172,8 @@ tests/e2e/joomla.sh                # 22 checks on the sandbox (:8090), YOOtheme 
 tests/e2e/ui-conflict.sh           # 11 checks, real customizer, two users (headed)
 PLATFORM=joomla tests/e2e/ui-conflict.sh
 tests/e2e/ui-panel.sh              # 31 checks, History panel + settings (headed); PLATFORM=joomla too
+tests/e2e/rights.sh                # what a client or Manager may not restore or read (White Label
+                                   # active too): 11 checks; PLATFORM=joomla: 17
 tests/e2e/ui-clipboard.sh          # 26 checks, copy on WP, paste on WP and Joomla (headed)
 BROWSER=firefox tests/e2e/ui-panel.sh   # UI suites default to Chrome; needs Playwright's Firefox
 opengrep scan --config p/php --config p/secrets --config p/xss --config p/owasp-top-ten \

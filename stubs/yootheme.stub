@@ -9,6 +9,8 @@ class Application
 
     public function load(string $path): static {}
 
+    public function has(string $id): bool {}
+
     public function extend(string $id, callable $callback): void {}
 }
 

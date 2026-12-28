@@ -23,11 +23,13 @@ parameters:
         - build/wordpress/uninstall.php
     stubFiles:
         - stubs/yootheme.stub
+        - stubs/whitelabel.stub
         - stubs/wordpress.stub
         - stubs/wpcli-utils.stub
         - stubs/joomla.stub
     scanFiles:
         - stubs/yootheme.stub
+        - stubs/whitelabel.stub
         - stubs/wordpress.stub
         - stubs/wpcli-utils.stub
         - stubs/joomla.stub

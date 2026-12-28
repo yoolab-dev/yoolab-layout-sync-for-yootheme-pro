@@ -108,7 +108,8 @@ final class Db
         return (string) $db->setQuery($query)->loadResult();
     }
 
-    public static function articleAuthor(int $id): int
+    /** The article's author (0 = nobody), or null when there is no such article. */
+    public static function articleAuthor(int $id): ?int
     {
         $db = self::db();
         $query = $db->getQuery(true)
@@ -117,7 +118,9 @@ final class Db
             ->where($db->quoteName('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
 
-        return (int) $db->setQuery($query)->loadResult();
+        $author = $db->setQuery($query)->loadResult();
+
+        return $author === null ? null : (int) $author;
     }
 
     /** @return array<mixed> params of plg_system_layoutsync */

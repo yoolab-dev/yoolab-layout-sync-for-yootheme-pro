@@ -4,7 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.1] - 2026-12-28
+
+### Security
+
+- **With Yoolab White Label:** an agency's client could bring back an earlier value of a setting White
+  Label keeps for the agency (image formats and quality, for example) from the history. Those
+  settings can now only be restored by the agency. The API key was never in the history.
+- **Joomla:** the history of a permanently deleted article was open to anyone who may edit articles
+  in general, even when its category was closed to them. It now also needs the right to manage plugins
+  (Administrators and Super Users by default).
+- **Joomla:** a Manager could change the Layout Sync settings, which decide how long the history is
+  kept, and remove version names. Both now need the right to open the plugin manager, as documented.
 
 ## [0.4.0] - 2026-12-24
 
