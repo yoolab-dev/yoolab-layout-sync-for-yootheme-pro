@@ -4,11 +4,16 @@ Please report vulnerabilities **privately**, never in a public issue.
 
 - Use this repository's private vulnerability reporting: "Security" tab, then "Report a
   vulnerability".
+- No GitHub account? Write to security@yoolab.dev.
 - Include the affected version, the CMS (WordPress / Joomla), the YOOtheme Pro version, and the
   steps to reproduce.
 
 You will get an acknowledgement within 7 days. Fixes are released as patch versions and credited
 unless you ask otherwise.
+
+## Supported versions
+
+Only the latest release gets security fixes. Update before you report, if you can.
 
 ## Scope notes
 
@@ -35,5 +40,4 @@ unless you ask otherwise.
 
 ## Security fixes
 
-- 0.2.0: clipboard XSS through a pasted node name or version (0.1.0); Joomla page history
-  readable with template rights only; third-party API keys kept in the history.
+Each release lists its own under "Security" in [CHANGELOG.md](CHANGELOG.md).
