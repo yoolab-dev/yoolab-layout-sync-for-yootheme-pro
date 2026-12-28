@@ -48,6 +48,9 @@ it('does not let a White Label client restore a setting the agency keeps', funct
 
     expect(AgencyKeys::protects(restoreEvent(Kind::ConfigGroup, 'webp')))->toBeTrue()
         ->and(AgencyKeys::protects(restoreEvent(Kind::ConfigGroup, 'custom')))->toBeTrue() // holds custom.nested
+        ->and(AgencyKeys::protects(restoreEvent(Kind::ConfigGroup, '13:webp')))->toBeTrue() // Joomla: style:key
+        ->and(AgencyKeys::protects(restoreEvent(Kind::ConfigGroup, '13:custom')))->toBeTrue()
+        ->and(AgencyKeys::protects(restoreEvent(Kind::ConfigGroup, '13:header')))->toBeFalse()
         ->and(AgencyKeys::protects(restoreEvent(Kind::ConfigGroup, 'header')))->toBeFalse()
         ->and(AgencyKeys::protects(restoreEvent(Kind::Library, 'webp')))->toBeFalse()
         ->and((new JoomlaPlatform())->canRestore(restoreEvent(Kind::ConfigGroup, 'webp')))->toBeFalse()
@@ -65,8 +68,17 @@ it('keeps the history of a deleted Joomla article to those who manage the plugin
     $deleted = restoreEvent(Kind::Page, '12');
     expect((new JoomlaPlatform())->canRestore($deleted))->toBeFalse();
 
+    // Every Manager has this one, from Joomla's general rules.
     Factory::$rights[] = 'core.edit com_plugins';
-    expect((new JoomlaPlatform())->canRestore($deleted))->toBeTrue();
+    expect((new JoomlaPlatform())->canManage())->toBeFalse()
+        ->and((new JoomlaPlatform())->canRestore($deleted))->toBeFalse();
+
+    Factory::$rights[] = 'core.manage com_plugins';
+    expect((new JoomlaPlatform())->canManage())->toBeTrue()
+        ->and((new JoomlaPlatform())->canRestore($deleted))->toBeTrue();
+
+    Factory::$rights = ['core.edit com_plugins', 'core.manage com_plugins'];
+    expect((new JoomlaPlatform())->canRestore($deleted))->toBeFalse();
 });
 
 it('follows the rights of an existing Joomla article, or of its author', function () {

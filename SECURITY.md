@@ -18,10 +18,12 @@ unless you ask otherwise.
   `com_templates` (Joomla), checked again by every route. Page events (list, preview, naming)
   also need the right to edit that page.
 - **Changing the settings or removing a version's name** requires `manage_options` (WordPress) or
-  `core.edit` on `com_plugins` (Joomla).
+  `core.manage` and `core.edit` on `com_plugins` (Joomla: the plugin manager asks for both).
 - **Restore** requires the same right as the save it replays (`edit_theme_options` /
   `core.edit` on `com_templates` for theme data; for a page, `edit_post` on WordPress and
-  `core.edit`, or `core.edit.own` as the article's author, on Joomla).
+  `core.edit`, or `core.edit.own` as the article's author, on Joomla). The history of a Joomla article
+  deleted for good needs `core.edit` on `com_content` and the right to change the settings. Settings that
+  Yoolab White Label keeps for the agency can only be restored by the agency.
 - **Settings** are clamped server-side; turning the conflict guard off is an admin decision and
   only removes the stale-tab check, never a permission check.
 - **Clipboard** payloads come from other sites and are untrusted. They are parsed as JSON and only

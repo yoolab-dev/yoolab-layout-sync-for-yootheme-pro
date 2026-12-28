@@ -97,22 +97,28 @@ final class JoomlaPlatform implements Platform
         if ($event->kind !== Kind::Page) {
             return $this->canView() && !AgencyKeys::protects($event);
         }
+        $user = Factory::getApplication()->getIdentity();
         $author = Db::articleAuthor((int) $event->item);
         if ($author === null) {
-            // Deleted for good: its category's rules went with it, and Joomla would answer with the general ones.
-            return $this->canManage();
+            // Deleted for good: its category's rules went with it, and Joomla answers with the general ones,
+            // which are not enough on their own.
+            return $user !== null && $user->authorise('core.edit', 'com_content') && $this->canManage();
         }
-        $user = Factory::getApplication()->getIdentity();
 
         // Edit, or edit own for the article's author.
         return $user !== null && ($user->authorise('core.edit', "com_content.article.{$event->item}")
             || ($user->authorise('core.edit.own', "com_content.article.{$event->item}") && $author === (int) $user->id));
     }
 
-    /** The right to edit the plugin in the plugin manager, where the same settings live. */
+    /**
+     * The right to edit the plugin in the plugin manager, where the same settings live. Joomla asks for both:
+     * `core.edit` alone comes with the general rules, so every Manager has it, but cannot open that screen.
+     */
     public function canManage(): bool
     {
-        return (bool) Factory::getApplication()->getIdentity()?->authorise('core.edit', 'com_plugins');
+        $user = Factory::getApplication()->getIdentity();
+
+        return $user !== null && $user->authorise('core.manage', 'com_plugins') && $user->authorise('core.edit', 'com_plugins');
     }
 
     /** @param array<mixed> $values */

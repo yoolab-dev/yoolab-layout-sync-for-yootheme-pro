@@ -46,12 +46,16 @@ final class Items
         return self::changed($changes);
     }
 
-    /** Is this config item (`key`, or `style:key` on Joomla) a credential that must not be kept? */
+    /** The theme setting of a config item: `key`, or `style:key` on Joomla. */
+    public static function configKey(string $item): string
+    {
+        return str_contains($item, ':') ? substr($item, strrpos($item, ':') + 1) : $item;
+    }
+
+    /** Is this config item a credential that must not be kept? */
     public static function isSecret(string $item): bool
     {
-        $key = str_contains($item, ':') ? substr($item, strrpos($item, ':') + 1) : $item;
-
-        return preg_match(self::SECRET_KEY, $key) === 1;
+        return preg_match(self::SECRET_KEY, self::configKey($item)) === 1;
     }
 
     /**

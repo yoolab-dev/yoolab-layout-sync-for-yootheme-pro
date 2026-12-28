@@ -26,9 +26,10 @@ final class AgencyKeys
         if (!$whiteLabel->settings()->hideTechnical || !$whiteLabel->isClient()) {
             return false;
         }
+        $setting = Items::configKey($event->item);
         foreach (ProtectedKeyStore::load(app(Storage::class)) as $key) {
             // A restore replaces a whole top-level key, nested protected keys included.
-            if (explode('.', $key, 2)[0] === $event->item) {
+            if (explode('.', $key, 2)[0] === $setting) {
                 return true;
             }
         }
