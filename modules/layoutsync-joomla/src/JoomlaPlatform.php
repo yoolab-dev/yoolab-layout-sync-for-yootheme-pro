@@ -7,6 +7,7 @@ namespace LayoutSync\Joomla;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\User\UserFactoryInterface;
+use LayoutSync\AgencyKeys;
 use LayoutSync\Event;
 use LayoutSync\Kind;
 use LayoutSync\Platform;
@@ -94,13 +95,18 @@ final class JoomlaPlatform implements Platform
     public function canRestore(Event $event): bool
     {
         if ($event->kind !== Kind::Page) {
-            return $this->canView();
+            return $this->canView() && !AgencyKeys::protects($event);
+        }
+        $author = Db::articleAuthor((int) $event->item);
+        if ($author === null) {
+            // Deleted for good: its category's rules went with it, and Joomla would answer with the general ones.
+            return $this->canManage();
         }
         $user = Factory::getApplication()->getIdentity();
 
         // Edit, or edit own for the article's author.
         return $user !== null && ($user->authorise('core.edit', "com_content.article.{$event->item}")
-            || ($user->authorise('core.edit.own', "com_content.article.{$event->item}") && Db::articleAuthor((int) $event->item) === (int) $user->id));
+            || ($user->authorise('core.edit.own', "com_content.article.{$event->item}") && $author === (int) $user->id));
     }
 
     /** The right to edit the plugin in the plugin manager, where the same settings live. */

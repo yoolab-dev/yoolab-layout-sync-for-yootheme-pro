@@ -29,7 +29,10 @@ interface Platform
     /** May the current user see the history? The same right as saving the theme settings. */
     public function canView(): bool;
 
-    /** May the current user restore this event's item? Pages also need the right to edit that page. */
+    /**
+     * May the current user restore this event's item? Pages also need the right to edit that page;
+     * settings Yoolab White Label keeps for the agency are refused to its clients (AgencyKeys).
+     */
     public function canRestore(Event $event): bool;
 
     /**

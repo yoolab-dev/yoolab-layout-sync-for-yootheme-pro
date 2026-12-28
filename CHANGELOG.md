@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **With Yoolab White Label:** an agency's client could bring back an earlier value of a setting White
+  Label keeps for the agency (image formats and quality, for example) from the history. Those
+  settings can now only be restored by the agency. The API key was never in the history.
+- **Joomla:** the history of a permanently deleted article was open to anyone who may edit articles
+  in general, even when its category was closed to them. It now needs the right to manage plugins.
+
 ## [0.4.0] - 2026-12-24
 
 Tested with YOOtheme Pro 5.0.60 on WordPress 7.2 (multisite too) and Joomla 6.2.2, PHP 8.4,

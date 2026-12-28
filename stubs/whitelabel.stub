@@ -1,0 +1,22 @@
+<?php
+// Signatures of Yoolab White Label (MIT, yoolab-dev/yoolab-white-label-for-yootheme-pro) used by AgencyKeys.
+
+namespace WhiteLabel;
+
+final class Settings
+{
+    public readonly bool $hideTechnical;
+}
+
+interface Platform
+{
+    public function settings(): Settings;
+
+    public function isClient(): bool;
+}
+
+final class ProtectedKeyStore
+{
+    /** @return list<string> */
+    public static function load(\YOOtheme\Storage $storage): array {}
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Wordpress;
 
+use LayoutSync\AgencyKeys;
 use LayoutSync\Event;
 use LayoutSync\Kind;
 use LayoutSync\Platform;
@@ -74,7 +75,7 @@ final class WordpressPlatform implements Platform
 
     public function canRestore(Event $event): bool
     {
-        return $event->kind === Kind::Page ? current_user_can('edit_post', (int) $event->item) : $this->canView();
+        return $event->kind === Kind::Page ? current_user_can('edit_post', (int) $event->item) : $this->canView() && !AgencyKeys::protects($event);
     }
 
     public function canManage(): bool
