@@ -164,6 +164,7 @@ open_settings() {
   for _ in $(seq 1 10); do [[ -n "$(js '() => document.querySelector("[data-setting=keep]") ? "y" : ""')" ]] && break; sleep 1; done
 }
 on_page() { js '() => JSON.stringify({clipboard: !!window.yootheme?.customizer?.layoutSyncClipboard, guard: JSON.stringify(window.yootheme?.customizer ?? {}).includes("\"layout_sync\"")})'; }
+if [[ "$PLATFORM" == joomla ]]; then settings_put '{}'; else settings_put ''; fi # another test may have saved some
 check "X7 defaults active" "$(on_page)" '{"clipboard":true,"guard":true}'
 open_settings
 check "X7 form shows defaults" "$(js '() => ["keep","days","clipboard","guard","delete_on_uninstall"].map(k => { const i = document.querySelector(`[data-setting=${k}]`); return i.type === "checkbox" ? i.checked : i.value }).join(",")')" "50,90,true,true,false"
