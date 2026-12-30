@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
 - History entries without a person show "Unknown user" instead of "System" ("console" in the Joomla console). They were
   made without signing in, or by someone whose data you erased.
 
