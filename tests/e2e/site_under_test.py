@@ -110,9 +110,10 @@ def install():
         run("cp", str(package), f"{TARGET}:/var/www/html/tmp/layoutsync.zip")
         shell("chown www-data: tmp/layoutsync.zip")
         run("exec", "-T", "-u", "www-data", TARGET, "php", "cli/joomla.php", "extension:install", "--path=tmp/layoutsync.zip", "-n")
+        database("UPDATE #__extensions SET enabled = 1 WHERE element = 'layoutsync' AND folder = 'system'")  # Joomla installs plugins switched off
     else:
         run("cp", str(package), "wordpress:/var/www/html/layoutsync.zip")
-        wp("plugin", "install", "/var/www/html/layoutsync.zip", "--force", "--activate")
+        wp("plugin", "install", "/var/www/html/layoutsync.zip", "--force", "--activate", "--skip-plugins")  # also over a copy that ends every request
 
 
 def log_mark():
