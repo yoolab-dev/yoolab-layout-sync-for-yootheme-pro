@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Joomla;
 
+use LayoutSync\Typed;
 use Joomla\CMS\Factory;
 use Joomla\Event\Priority;
 use LayoutSync\Change;
@@ -52,15 +53,11 @@ final class Recorder
 
     public function onStorageWrite(Storage $storage): void
     {
-        if (!$storage->isModified()) {
-            return;
-        }
-
-        $this->safely('storage', fn() => $this->history->storage(
+        $this->safely('storage', fn() => $storage->isModified() ? $this->history->storage(
             Json::decodeArray(Db::storageRaw()) ?? [],
             Json::decodeArray(json_encode($storage, JSON_THROW_ON_ERROR)) ?? [],
             $this->platform->currentUser(),
-        ));
+        ) : []);
     }
 
     /**
@@ -69,32 +66,32 @@ final class Recorder
      */
     public function onConfigSaved(array $values): array
     {
-        $style = JoomlaPlatform::styleId();
         $tab = SaveContext::tab();
 
-        $this->safely('config', function () use ($style, $values, $tab) {
+        $this->safely('config', function () use ($values, $tab) {
+            $style = JoomlaPlatform::styleId();
             $changes = array_map(
                 static fn(Change $c) => new Change($c->kind, "{$style}:{$c->item}", $c->name, $c->before, $c->after),
                 Items::config(JoomlaTarget::config($style), $values),
             );
             $this->history->record($changes, $this->platform->currentUser(), $tab);
         });
-        $this->safely('last_writer', fn() => $this->platform->recordLastWriter($style, $tab, $values), ['style' => $style]);
+        $this->safely('last_writer', fn() => $this->platform->recordLastWriter(JoomlaPlatform::styleId(), $tab, $values));
 
         return $values;
     }
 
     public function beforeArticle(object $article, bool $isNew): void
     {
-        $id = (int) ($article->id ?? 0);
+        $id = Typed::int($article->id ?? 0);
         if ($id > 0 && !$isNew) {
-            $this->articlesBefore[$id] = PageLayout::extract((string) Db::articleFulltext($id));
+            $this->articlesBefore[$id] = PageLayout::extract(Typed::string(Db::articleFulltext($id)));
         }
     }
 
     public function afterArticle(object $article, bool $isNew): void
     {
-        $id = (int) ($article->id ?? 0);
+        $id = Typed::int($article->id ?? 0);
         if ($id <= 0) {
             return;
         }
@@ -102,7 +99,7 @@ final class Recorder
         unset($this->articlesBefore[$id]);
 
         $this->safely('page', fn() => $this->history->record(
-            Items::page((string) $id, (string) ($article->title ?? ''), $before, PageLayout::extract((string) ($article->fulltext ?? ''))),
+            Items::page(Typed::string($id), Typed::string($article->title ?? ''), $before, PageLayout::extract(Typed::string($article->fulltext ?? ''))),
             $this->platform->currentUser(),
         ), ['article' => $id]);
     }

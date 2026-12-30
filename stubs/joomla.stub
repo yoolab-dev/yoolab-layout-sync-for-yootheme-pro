@@ -36,13 +36,15 @@ namespace Joomla\Database {
         public function values(string|array $values): static;
         public function delete(?string $table = null): static;
         public function setQuery(string $sql): static;
+        public function setLimit(int $limit = 0, int $offset = 0): static;
         public function bind(string $key, mixed &$value, string $dataType = ParameterType::STRING): static;
     }
 
     interface DatabaseInterface
     {
-        public function getQuery(bool $new = false): QueryInterface;
-        public function setQuery(QueryInterface|string $query, int $offset = 0, int $limit = 0): static;
+        public function createQuery(): QueryInterface;
+        public function getServerType(): string;
+        public function setQuery(QueryInterface|string $query): static;
         public function loadResult(): mixed;
         /** @return array<string, mixed>|null */
         public function loadAssoc(): ?array;
@@ -152,6 +154,46 @@ namespace Joomla\CMS\User {
     }
 }
 
+namespace Joomla\CMS\Event\Privacy {
+    class ExportRequestEvent
+    {
+        public function getUser(): ?\Joomla\CMS\User\User {}
+        /** @param list<\Joomla\Component\Privacy\Administrator\Export\Domain> $data */
+        public function addResult($data): void {}
+    }
+
+    class RemoveDataEvent
+    {
+        public function getUser(): ?\Joomla\CMS\User\User {}
+    }
+}
+
+namespace Joomla\Component\Privacy\Administrator\Export {
+    class Domain
+    {
+        /** @var string */
+        public $name;
+        /** @var string */
+        public $description;
+        public function addItem(Item $item): void {}
+    }
+
+    class Item
+    {
+        /** @var int|string|null */
+        public $id;
+        public function addField(Field $field): void {}
+    }
+
+    class Field
+    {
+        /** @var string */
+        public $name;
+        /** @var string */
+        public $value;
+    }
+}
+
 namespace Joomla\CMS\MVC\Model {
     class BaseDatabaseModel
     {
@@ -203,10 +245,10 @@ namespace Joomla\CMS\Application {
 
 
 namespace Joomla\CMS\Plugin {
-    abstract class CMSPlugin
+    abstract class CMSPlugin implements \Joomla\CMS\Extension\PluginInterface
     {
         /** @param array<string, mixed> $config */
-        public function __construct(\Joomla\Event\DispatcherInterface $dispatcher, array $config = []) {}
+        public function __construct(array $config = []) {}
         public function getApplication(): \Joomla\CMS\Application\CMSApplication {}
         public function setApplication(\Joomla\CMS\Application\CMSApplication $application): void {}
     }

@@ -1,35 +1,22 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # JS/PHP code in single quotes is intentional
 # Cross-site clipboard in the real builders: copy on WordPress, paste on WordPress and on Joomla,
-# in ONE headed browser (the OS clipboard carries the data between the sites).
+# in one browser (its clipboard carries the data between the sites). TARGET=joomla (default) or joomla54.
 # Nothing is saved: builder changes stay unsaved and are discarded on navigation.
 # Fixtures: WP page `lse2e-clip`, Joomla article `lse2e-page`; both removed at the end.
-# Needs: page-builder sandbox, Layout Sync on both sites, playwright-cli (headed, page-builder/.playwright).
 set -euo pipefail
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-PB="${PB:-$(cd "$HERE/../../../page-builder" && pwd)}"
-PW="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
-BROWSER="${BROWSER:-chrome}"   # chrome or firefox
-S="lse2e-clip-$BROWSER"
-PASS="${ADMIN_PASSWORD:-yootheme-local-123}"
-WP=${WP_URL:-http://localhost:8080}
-JM=${JOOMLA_URL:-http://localhost:8090}
+export TARGET="${TARGET:-joomla}" # the site pasted on; copied on the lab's WordPress
+# shellcheck source=tests/e2e/suite.sh
+source "$(dirname "${BASH_SOURCE[0]}")/suite.sh"
+S="lse2e-clip-$TARGET-$BROWSER"
+WP="${base[wordpress]}"
+JM="$SITE"
 IMG=wp-content/themes/yootheme/assets/images/element-image-placeholder.png
-# YOOtheme's default template style: its id differs between Joomla versions.
-STYLE="$(docker exec "${LAB:-yootheme-lab}-joomla-db-1" mariadb -uapp -papp-local joomla -N -e "SELECT id FROM joom_template_styles WHERE template = 'yootheme' AND client_id = 0 ORDER BY home DESC, id LIMIT 1")"
-fail=0
 
-cd "$PB"
-
-pw() { timeout 60 "$PW" -s="$S" "$@" >/dev/null 2>&1 || true; }
-# eval prints the result JSON-encoded on line 2; decode it so checks see the plain value.
-js() { timeout 60 "$PW" -s="$S" eval "$1" 2>/dev/null | sed -n 2p | jq -r 'if type == "string" then . else tojson end' 2>/dev/null || true; }
-check() { if [[ "$2" == *"$3"* ]]; then echo "PASS $1"; else echo "FAIL $1: got [$2], want [$3]"; fail=1; fi; }
-lacks() { if [[ "$2" != *"$3"* ]]; then echo "PASS $1"; else echo "FAIL $1: [$2] contains [$3]"; fail=1; fi; }
+pw() { step "$S" "$@"; }
+js() { eval_in "$S" "$1"; }
 enc() { jq -rn --arg u "$1" '$u|@uri'; }
-wp() { (cd sandbox && docker compose run --rm -T "${ENVS[@]}" wp-cli wp --user=admin "$@" 2>/dev/null); }
-ENVS=()
 
 # Builder state (internal Vue structure, read-only) and captured notifications/warnings.
 BUILDER='(() => { let e = document.querySelector(".yo-builder-element"); while (e && !e.__vue__?._setupProxy?.Builder) e = e.parentElement; return e.__vue__._setupProxy.Builder; })()'
@@ -46,7 +33,7 @@ put() {   # write text to the OS clipboard (select + Ctrl+C in a textarea)
   js '() => (document.getElementById("ls-probe").remove(), 1)' >/dev/null
 }
 open_builder() {  # customizer URL: opens Pages > Builder for the previewed page
-  pw goto "$1"; pw dialog-accept
+  pw goto "$1"
   for _ in $(seq 1 25); do
     [[ "$(js '() => !!window.yootheme?.uikit?.notify && [...document.querySelectorAll("a")].some(a => a.textContent.trim() === "Pages")')" == true ]] && break
     sleep 1
@@ -58,33 +45,29 @@ open_builder() {  # customizer URL: opens Pages > Builder for the previewed page
 
 # shellcheck disable=SC2329  # invoked by the EXIT trap
 cleanup() {
-  pw goto about:blank; pw dialog-accept
-  "$PW" -s="$S" close >/dev/null 2>&1 || true
+  browser_close "$S"
   wp eval 'foreach (get_posts(["post_type" => "page", "name" => "lse2e-clip", "post_status" => "any"]) as $p) wp_delete_post($p->ID, true);' >/dev/null || true
-  docker exec "${LAB:-yootheme-lab}-joomla-1" sh -c 'php /tmp/lse2e-fixture.php delete; rm -f /tmp/lse2e-fixture.php' >/dev/null 2>&1 || true
+  compose exec -T "$TARGET" sh -c 'php /tmp/lse2e-fixture.php delete; rm -f /tmp/lse2e-fixture.php' >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
 echo "== fixtures"
 LAYOUT='{"type":"layout","children":[{"type":"section","name":"Clip Alpha","props":{"style":"default"},"children":[{"type":"row","children":[{"type":"column","props":{"width_medium":"1-1"},"children":[{"type":"headline","props":{"content":"Clip Alpha headline","title_element":"h2"}},{"type":"image","props":{"image":"'"$IMG"'"}}]}]}]},{"type":"section","name":"Clip Beta","props":{"style":"muted"},"children":[{"type":"row","children":[{"type":"column","props":{"width_medium":"1-1"},"children":[{"type":"text","props":{"content":"<p>Clip Beta text</p>"}}]}]}]}]}'
 ENVS=(-e "LS_LAYOUT=$LAYOUT")
-wp eval 'foreach (get_posts(["post_type" => "page", "name" => "lse2e-clip", "post_status" => "any"]) as $p) wp_delete_post($p->ID, true);
-  wp_insert_post(["post_type" => "page", "post_status" => "publish", "post_name" => "lse2e-clip", "post_title" => "LS E2E Clip", "post_content" => "<!-- " . getenv("LS_LAYOUT") . " -->"]);' >/dev/null
+WID=$(wp eval 'foreach (get_posts(["post_type" => "page", "name" => "lse2e-clip", "post_status" => "any"]) as $p) wp_delete_post($p->ID, true);
+  echo wp_insert_post(["post_type" => "page", "post_status" => "publish", "post_name" => "lse2e-clip", "post_title" => "LS E2E Clip", "post_content" => "<!-- " . getenv("LS_LAYOUT") . " -->"]), "\n";' | tail -1)
 ENVS=()
-# A fresh Joomla starts a welcome tour on the first admin login, which leaves the customizer.
-docker exec "${LAB:-yootheme-lab}-joomla-db-1" mariadb -uapp -papp-local joomla -e "UPDATE joom_guidedtours SET autostart = 0 WHERE autostart = 1"
-docker cp "$HERE/joomla-fixture.php" "${LAB:-yootheme-lab}-joomla-1:/tmp/lse2e-fixture.php"
-JID=$(docker exec "${LAB:-yootheme-lab}-joomla-1" php /tmp/lse2e-fixture.php | awk '{print $2}')
+put_file joomla-fixture.php /tmp/lse2e-fixture.php
+JID=$(php_file /tmp/lse2e-fixture.php | awk '{print $2}')
 
 echo "== login (one browser, both sites)"
-"$PW" -s="$S" open --headed --browser="$BROWSER" "$WP/wp-login.php" >/dev/null 2>&1 || true
+browser_open "$S"
+sign_in "$S" admin "$PASS"
 pw goto "$WP/wp-login.php"
 pw fill '#user_login' admin; pw fill '#user_pass' "$PASS"; pw click '#wp-submit'; sleep 2
-pw goto "$JM/administrator/"
-pw fill '#mod-login-username' admin; pw fill '#mod-login-password' "$PASS"; pw click '#btn-login-submit'; sleep 3
 
 echo "== P1 copy a section on WordPress (and the one-time hint)"
-open_builder "$WP/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer&site=$(enc "$WP/lse2e-clip/")"
+open_builder "$WP/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer&site=$(enc "$WP/?page_id=$WID")"
 js '() => (localStorage.removeItem("layoutSync.clipboardHint"), 1)' >/dev/null
 pw hover 'h3:text-is("Clip Alpha")'; pw press Control+c; sleep 1
 c=$(clip)
@@ -144,9 +127,7 @@ put "JSON.stringify({format: 'layout-sync/clipboard', v: 1, yootheme: '5.0.56', 
 js '() => ([...document.querySelectorAll("a")].find(a => a.getAttribute("aria-label") === "Add Element" || a.title === "Add Element" || a.textContent.trim() === "Add Element")?.click(), 1)' >/dev/null
 sleep 2
 if [[ -z "$(js '() => document.querySelector(".uk-modal.uk-open") ? "open" : ""')" ]]; then
-  snap=$("$PW" -s="$S" snapshot 2>/dev/null || true)
-  ref=$(grep -m1 'link "Add Element"' <<<"$snap" | grep -oE 'ref=[a-z0-9]+' | cut -d= -f2 || true)
-  [[ -n "$ref" ]] && pw click "$ref"; sleep 2
+  code "$S" "await page.getByRole('link', {name: 'Add Element'}).first().click({timeout: 10000});" >/dev/null || true; sleep 2
 fi
 js '() => ([...document.querySelectorAll(".uk-modal.uk-open a")].find(a => a.textContent.trim() === "clipboard").click(), 1)' >/dev/null; sleep 1
 js '() => (document.querySelector("[data-layout-sync-paste]").focus(), 1)' >/dev/null

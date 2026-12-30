@@ -9,14 +9,18 @@ defined('_JEXEC') or exit;
 use Joomla\Application\ApplicationEvents;
 use Joomla\Application\Event\ApplicationEvent;
 use Joomla\CMS\Application\ConsoleApplication;
+use Joomla\CMS\Event\Privacy\ExportRequestEvent;
+use Joomla\CMS\Event\Privacy\RemoveDataEvent;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Event\EventInterface;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
+use LayoutSync\Guard;
 use LayoutSync\Joomla\Console\Command;
+use LayoutSync\Joomla\JoomlaStore;
 use LayoutSync\Joomla\Maintenance;
+use LayoutSync\Joomla\Privacy;
 use LayoutSync\Joomla\Recorder;
-use LayoutSync\Log;
 use YOOtheme\Application;
 
 use function YOOtheme\app;
@@ -36,24 +40,21 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
             ApplicationEvents::BEFORE_EXECUTE => 'registerCommands',
             // After the response is sent, so the daily retention never slows a page down.
             'onAfterRespond' => ['onAfterRespond', Priority::MIN],
+            // The privacy component loads only the "privacy" plugins for these, but asks every loaded one.
+            'onPrivacyExportRequest' => 'onPrivacyExportRequest',
+            'onPrivacyRemoveData' => 'onPrivacyRemoveData',
         ];
     }
 
     public function onAfterInitialise(): void
     {
-        self::boot();
+        Guard::run('boot', self::boot(...));
     }
 
     public function onAfterRespond(): void
     {
-        if (!self::$booted) {
-            return;
-        }
-
-        try {
-            app(Maintenance::class)->maybePrune(time());
-        } catch (\Throwable $e) {
-            Log::write('ERROR', 'prune_failed', ['error' => $e->getMessage()]);
+        if (self::$booted) {
+            Guard::run('prune', static fn() => app(Maintenance::class)->maybePrune(time()));
         }
     }
 
@@ -67,13 +68,32 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
         $this->article($event, 'afterArticle');
     }
 
+    /**
+     * No account with that e-mail address: nothing here is about that person. Not guarded, like the removal below: whoever
+     * answers the request must see that it failed.
+     */
+    public function onPrivacyExportRequest(ExportRequestEvent $event): void
+    {
+        $user = (int) $event->getUser()?->id;
+        if ($user > 0) {
+            $event->addResult([(new Privacy(new JoomlaStore()))->export($user)]);
+        }
+    }
+
+    public function onPrivacyRemoveData(RemoveDataEvent $event): void
+    {
+        $user = (int) $event->getUser()?->id;
+        if ($user > 0) {
+            (new Privacy(new JoomlaStore()))->erase($user);
+        }
+    }
+
     public function registerCommands(ApplicationEvent $event): void
     {
         $app = $event->getApplication();
         if (!$app instanceof ConsoleApplication) {
             return;
         }
-        require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
         foreach (Command::NAMES as $verb) {
             $app->addCommand(new Command($verb, static function (): void {
                 if (!class_exists(Application::class, false)) {
@@ -114,7 +134,6 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
         if (self::$booted) {
             return true;
         }
-        require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 
         // YOOtheme Pro is not installed or not booted in this application: stay inert.
         if (!class_exists(Application::class, false)) {
@@ -135,10 +154,7 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
             return;
         }
 
-        try {
-            app(Recorder::class)->{$method}($item, (bool) ($args['isNew'] ?? $args[2] ?? false));
-        } catch (\Throwable $e) {
-            Log::write('ERROR', 'article_hook_failed', ['error' => $e->getMessage()]);
-        }
+        $new = (bool) ($args['isNew'] ?? $args[2] ?? false);
+        Guard::run('article', static fn() => $method === 'beforeArticle' ? app(Recorder::class)->beforeArticle($item, $new) : app(Recorder::class)->afterArticle($item, $new));
     }
 }

@@ -20,7 +20,7 @@ return new class () implements InstallerScriptInterface {
     public function install(InstallerAdapter $adapter): bool
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->update($db->quoteName('#__extensions'))
             ->set($db->quoteName('enabled') . ' = 1')
             ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
@@ -37,11 +37,11 @@ return new class () implements InstallerScriptInterface {
     public function uninstall(InstallerAdapter $adapter): bool
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('params'))
             ->from($db->quoteName('#__extensions'))
             ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
-        $params = json_decode((string) $db->setQuery($query)->loadResult(), true);
+        $params = json_decode(is_string($stored = $db->setQuery($query)->loadResult()) ? $stored : '', true);
 
         if (is_array($params) && filter_var($params['delete_on_uninstall'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             foreach (self::TABLES as $table) {
@@ -60,15 +60,21 @@ return new class () implements InstallerScriptInterface {
 
         $problems = [];
         // Joomla ignores a minimum PHP in the install manifest; this is the only guard. The plugin's
-        // code targets PHP 8.3 and would break every request on older PHP with a parse error.
-        if (PHP_VERSION_ID < 80300) {
-            $problems[] = 'PHP 8.3 or newer (this site runs ' . PHP_VERSION . ')';
+        // code targets PHP 8.4 and would break every request on older PHP with a parse error.
+        if (PHP_VERSION_ID < 80400) {
+            $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
         }
         // The oldest supported branch and the current one, at the releases that fixed the critical
         // 2026 core advisories (CVE-2026-123214, CVE-2026-133347).
         $minimum = version_compare(JVERSION, '6.0', '>=') ? '6.2.2' : '5.4.12';
         if (version_compare(JVERSION, $minimum, '<')) {
             $problems[] = 'Joomla ' . $minimum . ' or newer (this site runs ' . JVERSION . ')';
+        }
+        // Joomla skips the SQL files of another database without a word, and the plugin would record nothing.
+        // MariaDB answers "mysql" too, with either driver.
+        $database = Factory::getContainer()->get(DatabaseInterface::class)->getServerType();
+        if ($database !== 'mysql') {
+            $problems[] = 'a MySQL or MariaDB database (this site uses ' . $database . ')';
         }
         if ($problems === []) {
             return true;

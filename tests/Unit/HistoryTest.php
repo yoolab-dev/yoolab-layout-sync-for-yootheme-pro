@@ -140,3 +140,23 @@ it('lists no event when its content could not be stored', function () {
         ->toThrow(RuntimeException::class, 'disk full')
         ->and($store->events)->toBe([]);
 });
+
+it('puts the live value back when the restore cannot be recorded: nobody could undo it', function () {
+    $store = new class extends MemoryStore {
+        public bool $full = false;
+
+        public function add(LayoutSync\Event $event): int
+        {
+            return $this->full ? throw new RuntimeException('disk full') : parent::add($event);
+        }
+    };
+    $history = new History($store);
+    $target = new MemoryTarget($history);
+    $target->write(Kind::Library, 'a', ['name' => 'one']);
+    $target->write(Kind::Library, 'a', ['name' => 'two']);
+    $store->full = true;
+
+    expect(fn() => (new Restorer($store, $history, $target))->restore(1, 7))->toThrow(RuntimeException::class, 'disk full')
+        ->and($target->read(Kind::Library, 'a'))->toBe(['name' => 'two'])
+        ->and($store->events)->toHaveCount(2);
+});

@@ -63,7 +63,7 @@ final class Diff
             return;
         }
 
-        if (self::isNode($a) && self::isNode($b) && ($a['type'] ?? null) === ($b['type'] ?? null)) {
+        if (self::isNode($a) && self::isNode($b) && $a['type'] === $b['type']) {
             self::walkNode($a, $b, $trail, $out);
 
             return;
@@ -72,7 +72,7 @@ final class Diff
         if (is_array($a) && is_array($b) && !array_is_list($a) && !array_is_list($b)) {
             foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $key) {
                 // A template's `layout` key holds its builder tree: no extra "layout ›" level.
-                $step = $key === 'layout' && (self::isNode($a[$key] ?? null) || self::isNode($b[$key] ?? null)) ? '' : (string) $key;
+                $step = $key === 'layout' && (self::isNode($a[$key] ?? null) || self::isNode($b[$key] ?? null)) ? '' : Typed::string($key);
                 if (!array_key_exists($key, $a)) {
                     $out[] = self::entry([...$trail, $step], 'added', null, $b[$key]);
                 } elseif (!array_key_exists($key, $b)) {
@@ -90,8 +90,8 @@ final class Diff
     }
 
     /**
-     * @param array<string, mixed> $a
-     * @param array<string, mixed> $b
+     * @param array{type: string, name?: mixed, props?: mixed, children?: mixed} $a
+     * @param array{type: string, name?: mixed, props?: mixed, children?: mixed} $b
      * @param list<string> $trail
      * @param list<Entry> $out
      * @param-out list<Entry> $out
@@ -108,7 +108,7 @@ final class Diff
         $propsA = is_array($a['props'] ?? null) ? $a['props'] : [];
         $propsB = is_array($b['props'] ?? null) ? $b['props'] : [];
         foreach (array_unique(array_merge(array_keys($propsA), array_keys($propsB))) as $prop) {
-            self::walk($propsA[$prop] ?? null, $propsB[$prop] ?? null, [...$trail, (string) $prop], $out);
+            self::walk($propsA[$prop] ?? null, $propsB[$prop] ?? null, [...$trail, Typed::string($prop)], $out);
         }
 
         $kidsA = is_array($a['children'] ?? null) ? array_values($a['children']) : [];
@@ -117,7 +117,7 @@ final class Diff
 
         for ($i = 0, $n = max(count($kidsA), count($kidsB)); $i < $n; $i++) {
             $kid = $kidsB[$i] ?? $kidsA[$i];
-            $type = is_array($kid) ? (string) ($kid['type'] ?? 'element') : 'element';
+            $type = is_array($kid) ? Typed::string($kid['type'] ?? 'element') : 'element';
             $count[$type] = ($count[$type] ?? 0) + 1;
             $label = self::nodeLabel($kid, $count[$type]);
 
@@ -125,7 +125,7 @@ final class Diff
                 $out[] = self::entry([...$trail, $label], 'added', null, self::summary($kidsB[$i]), true);
             } elseif (!isset($kidsB[$i])) {
                 $out[] = self::entry([...$trail, $label], 'removed', self::summary($kidsA[$i]), null, true);
-            } elseif (($kidsA[$i]['type'] ?? null) !== ($kidsB[$i]['type'] ?? null)) {
+            } elseif (self::type($kidsA[$i]) !== self::type($kidsB[$i])) {
                 $out[] = self::entry([...$trail, $label], 'changed', self::summary($kidsA[$i]), self::summary($kidsB[$i]), true);
             } else {
                 self::walk($kidsA[$i], $kidsB[$i], [...$trail, $label], $out);
@@ -133,6 +133,12 @@ final class Diff
         }
     }
 
+    private static function type(mixed $node): mixed
+    {
+        return is_array($node) ? $node['type'] ?? null : null;
+    }
+
+    /** @phpstan-assert-if-true array{type: string, name?: mixed, props?: mixed, children?: mixed} $v */
     private static function isNode(mixed $v): bool
     {
         return is_array($v) && isset($v['type']) && is_string($v['type'])
@@ -141,7 +147,7 @@ final class Diff
 
     private static function nodeLabel(mixed $node, int $nth): string
     {
-        $type = is_array($node) ? (string) ($node['type'] ?? 'element') : 'element';
+        $type = is_array($node) ? Typed::string($node['type'] ?? 'element') : 'element';
         $name = is_array($node) && is_string($node['name'] ?? null) && $node['name'] !== '' ? $node['name'] : '';
         $base = self::$titles[$type] ?? self::TYPE_LABELS[$type] ?? ucwords(str_replace(['_', '-'], ' ', $type));
 
@@ -178,7 +184,7 @@ final class Diff
             return '';
         }
 
-        $text = is_string($v) ? trim(strip_tags($v)) : (string) json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $text = is_string($v) ? trim(strip_tags($v)) : Typed::string(json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
         return mb_strlen($text) > 90 ? mb_substr($text, 0, 89) . '…' : $text;
     }

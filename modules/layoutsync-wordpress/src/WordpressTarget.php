@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Wordpress;
 
+use LayoutSync\Typed;
 use LayoutSync\Items;
 use LayoutSync\Json;
 use LayoutSync\Kind;
@@ -26,9 +27,9 @@ final class WordpressTarget implements Target
     {
         return match ($kind) {
             Kind::ConfigGroup => self::config()[$item] ?? null,
-            Kind::Template, Kind::Library => self::storage()[self::map($kind)][$item] ?? null,
+            Kind::Template, Kind::Library => self::entries(self::storage(), self::map($kind))[$item] ?? null,
             Kind::Storage => self::storage()[$item] ?? null,
-            Kind::Page => self::page((int) $item),
+            Kind::Page => self::page(Typed::int($item)),
         };
     }
 
@@ -38,14 +39,14 @@ final class WordpressTarget implements Target
             Kind::ConfigGroup => self::writeConfig($item, $value),
             Kind::Template, Kind::Library => self::writeStorage(self::map($kind), $item, $value),
             Kind::Storage => self::writeStorage($item, null, $value),
-            Kind::Page => self::writePage((int) $item, $value),
+            Kind::Page => self::writePage(Typed::int($item), $value),
         };
     }
 
     public function name(Kind $kind, string $item): string
     {
         if ($kind === Kind::Page) {
-            return (string) get_the_title((int) $item);
+            return Typed::string(get_the_title(Typed::int($item)));
         }
         $value = $this->read($kind, $item);
 
@@ -69,7 +70,7 @@ final class WordpressTarget implements Target
     {
         $post = get_post($id);
 
-        return $post ? PageLayout::extract((string) $post->post_content) : null;
+        return $post ? PageLayout::extract(Typed::string($post->post_content)) : null;
     }
 
     private static function map(Kind $kind): string
@@ -89,15 +90,25 @@ final class WordpressTarget implements Target
         set_theme_mod('config', json_encode($config, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
+    /**
+     * @param array<mixed> $storage
+     * @return array<mixed>
+     */
+    private static function entries(array $storage, string $map): array
+    {
+        return is_array($storage[$map] ?? null) ? $storage[$map] : [];
+    }
+
     private static function writeStorage(string $map, ?string $item, mixed $value): void
     {
         $data = self::storage();
         if ($item === null) {
             $data[$map] = is_array($value) ? $value : [];
         } elseif ($value === null) {
-            unset($data[$map][$item]);
+            $data[$map] = array_diff_key(self::entries($data, $map), [$item => true]);
         } else {
-            $data[$map][$item] = $value;
+            // Keeps the item's place: YOOtheme uses the first template that matches.
+            $data[$map] = array_replace(self::entries($data, $map), [$item => $value]);
         }
         // Same encoding as YOOtheme's WordPress Storage (no unescaped Unicode: collation safety).
         update_option(self::STORAGE_OPTION, json_encode($data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), false);
@@ -110,7 +121,7 @@ final class WordpressTarget implements Target
             $builder = app(Builder::class);
             $json = Json::encode($layout);
             $fulltext = json_encode($builder->withParams(['context' => 'save'])->load($json), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-            $intro = (string) $builder->withParams(['context' => 'content'])->render($json);
+            $intro = Typed::string($builder->withParams(['context' => 'content'])->render($json));
             $content = "{$intro}\n<!--more-->\n<!-- {$fulltext} -->";
         }
 

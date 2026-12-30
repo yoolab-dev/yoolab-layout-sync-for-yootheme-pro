@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Joomla;
 
+use LayoutSync\Typed;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\User\UserFactoryInterface;
@@ -20,9 +21,12 @@ final class JoomlaPlatform implements Platform
     /** Encoding of YOOtheme's Joomla CustomizerController and Storage. */
     public const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 
+    /** State: who stored the config of a style last {tab, hash, author, time}; the style id follows. */
+    public const LAST_WRITER = 'last_config_save.';
+
     public static function lastWriterKey(int $styleId): string
     {
-        return "last_config_save.{$styleId}";
+        return self::LAST_WRITER . $styleId;
     }
 
     public static function styleId(): int
@@ -47,15 +51,15 @@ final class JoomlaPlatform implements Platform
         return [
             'tab' => is_string($last['tab'] ?? null) ? $last['tab'] : null,
             'hash' => $last['hash'],
-            'author' => (int) ($last['author'] ?? 0),
-            'time' => (int) ($last['time'] ?? 0),
+            'author' => Typed::int($last['author'] ?? 0),
+            'time' => Typed::int($last['time'] ?? 0),
         ];
     }
 
     public function currentUser(): int
     {
         try {
-            return (int) (Factory::getApplication()->getIdentity()->id ?? 0);
+            return Typed::int(Factory::getApplication()->getIdentity()->id ?? 0);
         } catch (\Throwable) {
             return 0; // console: no user
         }
@@ -68,7 +72,7 @@ final class JoomlaPlatform implements Platform
         }
         $user = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($id);
 
-        return (string) ($user->name ?: $user->username);
+        return Typed::string($user->name ?: $user->username);
     }
 
     public function loadSettings(): array
@@ -98,7 +102,7 @@ final class JoomlaPlatform implements Platform
             return $this->canView() && !AgencyKeys::protects($event);
         }
         $user = Factory::getApplication()->getIdentity();
-        $author = Db::articleAuthor((int) $event->item);
+        $author = Db::articleAuthor(Typed::int($event->item));
         if ($author === null) {
             // Deleted for good: its category's rules went with it, and Joomla answers with the general ones,
             // which are not enough on their own.
@@ -107,7 +111,7 @@ final class JoomlaPlatform implements Platform
 
         // Edit, or edit own for the article's author.
         return $user !== null && ($user->authorise('core.edit', "com_content.article.{$event->item}")
-            || ($user->authorise('core.edit.own', "com_content.article.{$event->item}") && $author === (int) $user->id));
+            || ($user->authorise('core.edit.own', "com_content.article.{$event->item}") && $author === Typed::int($user->id)));
     }
 
     /**
@@ -126,7 +130,7 @@ final class JoomlaPlatform implements Platform
     {
         Db::setState(self::lastWriterKey($styleId), [
             'tab' => $tab,
-            'hash' => \LayoutSync\ConflictGuard::hash((string) json_encode($values, self::JSON)),
+            'hash' => \LayoutSync\ConflictGuard::hash(Typed::string(json_encode($values, self::JSON))),
             'author' => $this->currentUser(),
             'time' => time(),
         ]);

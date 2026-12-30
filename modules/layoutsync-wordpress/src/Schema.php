@@ -10,28 +10,50 @@ final class Schema
     /** 2: same tables as 1; the option itself became autoloaded. */
     public const VERSION = '2';
     public const OPTION = 'layoutsync_db_version';
+    private const RETRY = 'retry:';
+
+    public static function db(): \wpdb
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+
+        return $wpdb instanceof \wpdb ? $wpdb : throw new \RuntimeException('Layout Sync: WordPress has no database connection');
+    }
 
     public static function events(): string
     {
-        global $wpdb;
-
+        $wpdb = self::db();
         return $wpdb->prefix . 'layoutsync_events';
     }
 
     public static function blobs(): string
     {
-        global $wpdb;
-
+        $wpdb = self::db();
         return $wpdb->prefix . 'layoutsync_blobs';
+    }
+
+    /**
+     * `wpmu_drop_tables`: when a network deletes a site, WordPress drops these with the site's own tables.
+     *
+     * @param array<string> $tables
+     * @return array<string>
+     */
+    public static function withSite(array $tables, int $site): array
+    {
+        $wpdb = self::db();
+        $prefix = $wpdb->get_blog_prefix($site);
+
+        return [...$tables, "{$prefix}layoutsync_events", "{$prefix}layoutsync_blobs"];
     }
 
     public static function ensure(): void
     {
-        if (get_option(self::OPTION) === self::VERSION) {
+        $installed = get_option(self::OPTION);
+        // A database that refuses new tables is asked again after an hour, not on every page.
+        if ($installed === self::VERSION || (is_string($installed) && str_starts_with($installed, self::RETRY) && time() < (int) substr($installed, strlen(self::RETRY)))) {
             return;
         }
 
-        global $wpdb;
+        $wpdb = self::db();
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         $charset = $wpdb->get_charset_collate();
         $events = self::events();
@@ -65,12 +87,16 @@ CREATE TABLE {$blobs} (
 ) {$charset};");
 
         // Read on every request (init), so it is autoloaded: no query of its own.
-        update_option(self::OPTION, self::VERSION, true);
+        $missing = array_filter([$events, $blobs], static fn(string $table): bool => $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table);
+        update_option(self::OPTION, $missing === [] ? self::VERSION : self::RETRY . (time() + HOUR_IN_SECONDS), true);
+        if ($missing !== []) {
+            throw new \RuntimeException('Layout Sync: the database did not create ' . implode(' and ', $missing) . ': ' . $wpdb->last_error);
+        }
     }
 
     public static function drop(): void
     {
-        global $wpdb;
+        $wpdb = self::db();
         $wpdb->query('DROP TABLE IF EXISTS ' . self::events());
         $wpdb->query('DROP TABLE IF EXISTS ' . self::blobs());
         delete_option(self::OPTION);

@@ -5,6 +5,7 @@ const ABSPATH = '';
 const WP_PLUGIN_DIR = '';
 const ARRAY_A = 'ARRAY_A';
 const WP_CLI = true;
+const HOUR_IN_SECONDS = 3600;
 
 class WP_Post
 {
@@ -16,11 +17,14 @@ class WP_Post
 
 class WP_User
 {
+    public int $ID;
     public string $display_name;
 }
 
 class WP_Error
 {
+    /** @param array<string, mixed> $data */
+    public function __construct(string $code = '', string $message = '', array $data = []) {}
     public function get_error_message(): string {}
 }
 
@@ -28,7 +32,9 @@ class wpdb
 {
     public string $prefix;
     public int $insert_id;
+    public string $last_error;
 
+    public function esc_like(string $text): string {}
     public function prepare(string $query, mixed ...$args): string {}
     public function query(string $query): int|bool {}
     public function get_var(string $query): ?string {}
@@ -49,6 +55,7 @@ class wpdb
      */
     public function update(string $table, array $data, array $where, array $format = [], array $where_format = []): int|false {}
     public function get_charset_collate(): string {}
+    public function get_blog_prefix(?int $blog_id = null): string {}
 }
 
 /** @return array<string, string> */
@@ -71,9 +78,13 @@ function is_wp_error(mixed $thing): bool {}
  */
 function wp_slash(mixed $value): mixed {}
 function get_userdata(int $user_id): WP_User|false {}
+function get_user_by(string $field, int|string $value): WP_User|false {}
 function get_current_user_id(): int {}
 function current_user_can(string $capability, mixed ...$args): bool {}
 function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function add_filter(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function wp_add_privacy_policy_content(string $plugin_name, string $policy_text): void {}
+function wp_kses_post(string $data): string {}
 function register_deactivation_hook(string $file, callable $callback): void {}
 function wp_next_scheduled(string $hook): int|false {}
 function wp_schedule_event(int $timestamp, string $recurrence, string $hook): bool {}
@@ -91,6 +102,9 @@ function switch_to_blog(int $new_blog_id): bool {}
 
 function restore_current_blog(): bool {}
 function esc_html__(string $text, string $domain = 'default'): string {}
+function esc_html(string $text): string {}
+function __(string $text, string $domain = 'default'): string {}
+function _n(string $single, string $plural, int $number, string $domain = 'default'): string {}
 
 class WP_CLI
 {
@@ -105,3 +119,17 @@ function home_url(string $path = "", ?string $scheme = null): string {}
 function get_site_option(string $option, mixed $default_value = false): mixed {}
 function wp_delete_file(string $file): bool {}
 function wp_die(string $message = ''): never {}
+function esc_url(string $url): string {}
+function remove_filter(string $hook_name, callable $callback, int $priority = 10): bool {}
+function plugin_basename(string $file): string {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, mixed>|WP_Error
+ */
+function wp_safe_remote_get(string $url, array $args = []): array|WP_Error {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_response_code(array|WP_Error $response): int|string {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_body(array|WP_Error $response): string {}
+function download_url(string $url, int $timeout = 300, bool $signature_verification = false): string|WP_Error {}
+function get_site_transient(string $transient): mixed {}

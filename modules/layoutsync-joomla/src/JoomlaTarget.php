@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Joomla;
 
+use LayoutSync\Typed;
 use Joomla\CMS\Factory;
 use LayoutSync\Items;
 use LayoutSync\Json;
@@ -31,9 +32,9 @@ final class JoomlaTarget implements Target
         }
 
         return match ($kind) {
-            Kind::Template, Kind::Library => self::storage()[self::map($kind)][$item] ?? null,
+            Kind::Template, Kind::Library => self::entries(self::storage(), self::map($kind))[$item] ?? null,
             Kind::Storage => self::storage()[$item] ?? null,
-            Kind::Page => PageLayout::extract((string) Db::articleFulltext((int) $item)),
+            Kind::Page => PageLayout::extract(Typed::string(Db::articleFulltext(Typed::int($item)))),
         };
     }
 
@@ -43,14 +44,14 @@ final class JoomlaTarget implements Target
             Kind::ConfigGroup => $this->writeConfig($item, $value),
             Kind::Template, Kind::Library => self::writeStorage(self::map($kind), $item, $value),
             Kind::Storage => self::writeStorage($item, null, $value),
-            Kind::Page => self::writeArticle((int) $item, $value),
+            Kind::Page => self::writeArticle(Typed::int($item), $value),
         };
     }
 
     public function name(Kind $kind, string $item): string
     {
         if ($kind === Kind::Page) {
-            return Db::articleTitle((int) $item);
+            return Db::articleTitle(Typed::int($item));
         }
         if ($kind === Kind::ConfigGroup) {
             return self::configItem($item)[1];
@@ -68,7 +69,7 @@ final class JoomlaTarget implements Target
             throw new \InvalidArgumentException("Layout Sync: config item must be '<styleId>:<group>', got '{$item}'");
         }
 
-        return [(int) $style, $group];
+        return [Typed::int($style), $group];
     }
 
     /** @return array<mixed> */
@@ -102,15 +103,25 @@ final class JoomlaTarget implements Target
         $this->platform->recordLastWriter($style, null, $config);
     }
 
+    /**
+     * @param array<mixed> $storage
+     * @return array<mixed>
+     */
+    private static function entries(array $storage, string $map): array
+    {
+        return is_array($storage[$map] ?? null) ? $storage[$map] : [];
+    }
+
     private static function writeStorage(string $map, ?string $item, mixed $value): void
     {
         $data = self::storage();
         if ($item === null) {
             $data[$map] = is_array($value) ? $value : [];
         } elseif ($value === null) {
-            unset($data[$map][$item]);
+            $data[$map] = array_diff_key(self::entries($data, $map), [$item => true]);
         } else {
-            $data[$map][$item] = $value;
+            // Keeps the item's place: YOOtheme uses the first template that matches.
+            $data[$map] = array_replace(self::entries($data, $map), [$item => $value]);
         }
         Db::setStorageRaw(json_encode($data, JoomlaPlatform::JSON | JSON_THROW_ON_ERROR));
     }
@@ -128,17 +139,18 @@ final class JoomlaTarget implements Target
 
         // Keep schema data, as YOOtheme does.
         \Closure::bind(fn() => $this->preprocessData('com_content.article', $article), $model, $model)();
-        $data = ['introtext' => '', 'fulltext' => ''] + (array) $article;
+        $data = ['introtext' => '', 'fulltext' => ''] + Typed::map($article);
 
         if (is_array($layout)) {
             $builder = app(Builder::class);
             $json = Json::encode($layout);
             $fulltext = json_encode($builder->withParams(['context' => 'save'])->load($json), JoomlaPlatform::JSON | JSON_THROW_ON_ERROR);
             $data['fulltext'] = "<!-- {$fulltext} -->";
-            $data['introtext'] = (string) $builder->withParams(['context' => 'content'])->render($json, ['prefix' => 'page']);
+            $data['introtext'] = Typed::string($builder->withParams(['context' => 'content'])->render($json, ['prefix' => 'page']));
         }
-        if (!empty($article->tags->tags)) {
-            $data['tags'] = explode(',', (string) $article->tags->tags);
+        $tags = is_object($article->tags ?? null) ? Typed::string($article->tags->tags ?? '') : '';
+        if ($tags !== '') {
+            $data['tags'] = explode(',', $tags);
         }
 
         if (!$model->save($data)) {

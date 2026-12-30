@@ -1,0 +1,17 @@
+    <update>
+        <name>System - Yoolab Layout Sync for YOOtheme Pro</name>
+        <description>Yoolab Layout Sync for YOOtheme Pro 0.4.1</description>
+        <element>layoutsync</element>
+        <type>plugin</type>
+        <folder>system</folder>
+        <client>site</client>
+        <version>0.4.1</version>
+        <infourl title="Release notes">https://github.com/yoolab-dev/yoolab-layout-sync-for-yootheme-pro/releases/tag/v0.4.1</infourl>
+        <downloads>
+            <downloadurl type="full" format="zip">https://github.com/yoolab-dev/yoolab-layout-sync-for-yootheme-pro/releases/download/v0.4.1/yoolab-layout-sync-for-yootheme-pro-joomla-0.4.1.zip</downloadurl>
+        </downloads>
+        <sha512>1b3af2e34c21a6c97cae4de7ec76f260bab937810a74a7e1fdff9a35ae089d568e5625907cc9871bc91f99b9ffa95ecd4ca4f301eaacb214a76c29d650a29205</sha512>
+        <targetplatform name="joomla" version="(5\.4|6\.\d)"/>
+        <php_minimum>8.3</php_minimum>
+        <security>1</security>
+    </update>

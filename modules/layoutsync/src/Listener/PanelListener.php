@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Listener;
 
+use LayoutSync\Guard;
 use LayoutSync\Platform;
 use YOOtheme\Config;
 use YOOtheme\Metadata;
@@ -25,6 +26,11 @@ final class PanelListener
     ) {}
 
     public function handle(): void
+    {
+        Guard::run('history panel', $this->add(...));
+    }
+
+    private function add(): void
     {
         if (!$this->platform->canView()) {
             return;

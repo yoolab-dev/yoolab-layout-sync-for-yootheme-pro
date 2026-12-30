@@ -28,7 +28,7 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.4'
-          tools: composer:2.11.3 # pinned; bump by hand, 7 days after a release
+          tools: composer:2.11.4
           coverage: none
 
       - name: Install (from the lockfile)
@@ -45,7 +45,7 @@ jobs:
       # shellcheck ships with GitHub's ubuntu runner but not with act's image; locally run it directly.
       - name: Shell scripts
         if: ${{ !env.ACT }}
-        run: shellcheck bin/build.sh bin/audit tests/e2e/*.sh
+        run: shellcheck bin/build.sh bin/audit tests/e2e/*.sh tests/e2e/lab/*.sh
 
       - name: Build both packages
         run: bin/build.sh all 0.0.0-ci

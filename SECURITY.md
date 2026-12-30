@@ -38,6 +38,12 @@ Only the latest release gets security fixes. Update before you report, if you ca
 - The plugin never stores, logs or diffs the YOOtheme API key or config keys named like
   credentials (`*_api`, `*apikey`, `*_token`, `*_secret`, `*_password`).
 
+- **Faults never stop a save.** When the conflict guard or the history breaks, the save goes through and the PHP error log
+  names the fault: this plugin protects against accidents, not against people. Rights are not affected: a check that fails
+  refuses the restore.
+- **External requests:** only one, to GitHub, for new versions of the plugin: WordPress twice a day at most, Joomla through
+  its own updater. The downloaded file must match the checksum of the release.
+
 ## Security fixes
 
 Each release lists its own under "Security" in [CHANGELOG.md](CHANGELOG.md).

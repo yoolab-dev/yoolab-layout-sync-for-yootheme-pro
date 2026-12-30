@@ -36,6 +36,9 @@ interface Store
 
     public function label(int $id, ?string $label): void;
 
+    /** Takes a person's id off every event they made (author 0). The versions stay. Returns how many. */
+    public function forgetAuthor(int $author): int;
+
     /** @param list<int> $ids */
     public function delete(array $ids): void;
 

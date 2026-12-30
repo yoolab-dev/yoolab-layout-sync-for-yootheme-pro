@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LayoutSync\Listener;
 
+use LayoutSync\Typed;
+use LayoutSync\Guard;
 use LayoutSync\Platform;
 use LayoutSync\Settings;
 use YOOtheme\Config;
@@ -25,11 +27,16 @@ final class ClipboardListener
 
     public function handle(): void
     {
+        Guard::run('clipboard', $this->add(...));
+    }
+
+    private function add(): void
+    {
         if (!Settings::load($this->platform)->clipboard) {
             return;
         }
         $this->config->set('customizer.layoutSyncClipboard', [
-            'version' => (string) $this->config->get('theme.version'),
+            'version' => Typed::string($this->config->get('theme.version')),
             'root' => $this->platform->siteRoot(),
         ]);
 
