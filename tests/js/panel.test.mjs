@@ -125,3 +125,9 @@ test('after a failed restore the dialog can be closed or retried', async () => {
     modal.hide();
     assert.equal(modal.open, false);
 });
+
+test('an entry without a person says so, instead of blaming the system', () => {
+    const { panel } = load();
+    assert.equal(panel.authorName('Ana'), 'Ana');
+    assert.equal(panel.authorName(''), 'Unknown user');
+});

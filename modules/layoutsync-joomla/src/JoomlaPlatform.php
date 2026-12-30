@@ -20,9 +20,12 @@ final class JoomlaPlatform implements Platform
     /** Encoding of YOOtheme's Joomla CustomizerController and Storage. */
     public const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 
+    /** State: who stored the config of a style last {tab, hash, author, time}; the style id follows. */
+    public const LAST_WRITER = 'last_config_save.';
+
     public static function lastWriterKey(int $styleId): string
     {
-        return "last_config_save.{$styleId}";
+        return self::LAST_WRITER . $styleId;
     }
 
     public static function styleId(): int

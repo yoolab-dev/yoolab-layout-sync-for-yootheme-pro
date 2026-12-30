@@ -120,6 +120,17 @@ final class WpdbStore implements Store
         $wpdb->update(Schema::events(), ['label' => $label === null ? null : mb_substr($label, 0, 255)], ['id' => $id], ['%s'], ['%d']);
     }
 
+    public function forgetAuthor(int $author): int
+    {
+        global $wpdb;
+        $changed = $wpdb->update(Schema::events(), ['author_id' => 0], ['author_id' => $author], ['%d'], ['%d']);
+        if ($changed === false) {
+            throw new \RuntimeException('Layout Sync: the author could not be removed: ' . $wpdb->last_error);
+        }
+
+        return $changed;
+    }
+
     public function delete(array $ids): void
     {
         global $wpdb;

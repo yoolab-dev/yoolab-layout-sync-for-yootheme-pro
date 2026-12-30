@@ -20,7 +20,7 @@ return new class () implements InstallerScriptInterface {
     public function install(InstallerAdapter $adapter): bool
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->update($db->quoteName('#__extensions'))
             ->set($db->quoteName('enabled') . ' = 1')
             ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
@@ -37,7 +37,7 @@ return new class () implements InstallerScriptInterface {
     public function uninstall(InstallerAdapter $adapter): bool
     {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('params'))
             ->from($db->quoteName('#__extensions'))
             ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
@@ -69,6 +69,12 @@ return new class () implements InstallerScriptInterface {
         $minimum = version_compare(JVERSION, '6.0', '>=') ? '6.2.2' : '5.4.12';
         if (version_compare(JVERSION, $minimum, '<')) {
             $problems[] = 'Joomla ' . $minimum . ' or newer (this site runs ' . JVERSION . ')';
+        }
+        // Joomla skips the SQL files of another database without a word, and the plugin would record nothing.
+        // MariaDB answers "mysql" too, with either driver.
+        $database = Factory::getContainer()->get(DatabaseInterface::class)->getServerType();
+        if ($database !== 'mysql') {
+            $problems[] = 'a MySQL or MariaDB database (this site uses ' . $database . ')';
         }
         if ($problems === []) {
             return true;

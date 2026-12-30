@@ -23,7 +23,7 @@ final class JoomlaStore implements Store
         $data = $compressed === false ? $json : $compressed;
         $size = strlen($json);
         // The query builder has no INSERT IGNORE; values stay bound.
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->setQuery('INSERT IGNORE INTO ' . $db->quoteName(self::BLOBS) . ' (' . implode(', ', (array) $db->quoteName(['hash', 'data', 'size'])) . ') VALUES (:hash, :data, :size)')
             ->bind(':hash', $hash)
             ->bind(':data', $data, ParameterType::LARGE_OBJECT)
@@ -34,7 +34,7 @@ final class JoomlaStore implements Store
     public function blob(string $hash): ?string
     {
         $db = Db::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('data'))
             ->from($db->quoteName(self::BLOBS))
             ->where($db->quoteName('hash') . ' = :hash')
@@ -75,7 +75,7 @@ final class JoomlaStore implements Store
     public function get(int $id): ?Event
     {
         $db = Db::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select('*')
             ->from($db->quoteName(self::EVENTS))
             ->where($db->quoteName('id') . ' = :id')
@@ -88,10 +88,11 @@ final class JoomlaStore implements Store
     public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0, ?int $author = null, ?int $since = null, ?int $until = null): array
     {
         $db = Db::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select('*')
             ->from($db->quoteName(self::EVENTS))
-            ->order($db->quoteName('id') . ' DESC');
+            ->order($db->quoteName('id') . ' DESC')
+            ->setLimit(max(0, min($limit, self::MAX_ROWS)), max(0, $offset));
         if ($kind !== null) {
             $value = $kind->value;
             $query->where($db->quoteName('kind') . ' = :kind')->bind(':kind', $value);
@@ -108,7 +109,7 @@ final class JoomlaStore implements Store
         if ($until !== null) {
             $query->where($db->quoteName('created_at') . ' <= :until')->bind(':until', $until, ParameterType::INTEGER);
         }
-        $rows = $db->setQuery($query, max(0, $offset), max(0, min($limit, self::MAX_ROWS)))->loadAssocList();
+        $rows = $db->setQuery($query)->loadAssocList();
 
         return array_map(self::event(...), $rows);
     }
@@ -116,7 +117,7 @@ final class JoomlaStore implements Store
     public function items(): array
     {
         $db = Db::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select('DISTINCT ' . $db->quoteName('kind') . ', ' . $db->quoteName('item'))
             ->from($db->quoteName(self::EVENTS));
         $pairs = [];
@@ -137,11 +138,24 @@ final class JoomlaStore implements Store
         $db->updateObject(self::EVENTS, $row, 'id', true);
     }
 
+    public function forgetAuthor(int $author): int
+    {
+        $db = Db::db();
+        $query = $db->createQuery()
+            ->update($db->quoteName(self::EVENTS))
+            ->set($db->quoteName('author_id') . ' = 0')
+            ->where($db->quoteName('author_id') . ' = :author')
+            ->bind(':author', $author, ParameterType::INTEGER);
+        $db->setQuery($query)->execute();
+
+        return $db->getAffectedRows();
+    }
+
     public function delete(array $ids): void
     {
         $db = Db::db();
         foreach (array_chunk(array_map('intval', $ids), 500) as $chunk) {
-            $query = $db->getQuery(true)
+            $query = $db->createQuery()
                 ->delete($db->quoteName(self::EVENTS))
                 ->whereIn($db->quoteName('id'), $chunk);
             $db->setQuery($query)->execute();

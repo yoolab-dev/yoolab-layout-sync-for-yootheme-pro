@@ -16,6 +16,7 @@ class WP_Post
 
 class WP_User
 {
+    public int $ID;
     public string $display_name;
 }
 
@@ -28,6 +29,7 @@ class wpdb
 {
     public string $prefix;
     public int $insert_id;
+    public string $last_error;
 
     public function prepare(string $query, mixed ...$args): string {}
     public function query(string $query): int|bool {}
@@ -49,6 +51,7 @@ class wpdb
      */
     public function update(string $table, array $data, array $where, array $format = [], array $where_format = []): int|false {}
     public function get_charset_collate(): string {}
+    public function get_blog_prefix(?int $blog_id = null): string {}
 }
 
 /** @return array<string, string> */
@@ -71,9 +74,13 @@ function is_wp_error(mixed $thing): bool {}
  */
 function wp_slash(mixed $value): mixed {}
 function get_userdata(int $user_id): WP_User|false {}
+function get_user_by(string $field, int|string $value): WP_User|false {}
 function get_current_user_id(): int {}
 function current_user_can(string $capability, mixed ...$args): bool {}
 function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function add_filter(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function wp_add_privacy_policy_content(string $plugin_name, string $policy_text): void {}
+function wp_kses_post(string $data): string {}
 function register_deactivation_hook(string $file, callable $callback): void {}
 function wp_next_scheduled(string $hook): int|false {}
 function wp_schedule_event(int $timestamp, string $recurrence, string $hook): bool {}
@@ -91,6 +98,9 @@ function switch_to_blog(int $new_blog_id): bool {}
 
 function restore_current_blog(): bool {}
 function esc_html__(string $text, string $domain = 'default'): string {}
+function esc_html(string $text): string {}
+function __(string $text, string $domain = 'default'): string {}
+function _n(string $single, string $plural, int $number, string $domain = 'default'): string {}
 
 class WP_CLI
 {

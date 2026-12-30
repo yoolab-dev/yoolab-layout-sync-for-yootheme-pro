@@ -75,7 +75,7 @@ echo "== J2 console restore of the deleted item (--before), then undo"
 check "J2 restore" "$(J layoutsync:restore "$DEL" --before)" "Restored library 'E2E A v2'"
 check "J2 live" "$(lib lse2e-a)" '"E2E A v2"'
 check "J2 restored event" "$(actions lse2e-a)" "action restored deleted changed added"
-check "J2 author console" "$(J layoutsync:list --item=lse2e-a --limit=1 --format=csv | sed -n 2p | cut -d, -f7)" "console"
+check "J2 restored without a user" "$(J layoutsync:list --item=lse2e-a --limit=1 --format=csv | sed -n 2p | cut -d, -f7)" "unknown user"
 J layoutsync:restore "$(last_id lse2e-a)" --before >/dev/null
 check "J2 undo" "$(lib lse2e-a)" "NULL"
 

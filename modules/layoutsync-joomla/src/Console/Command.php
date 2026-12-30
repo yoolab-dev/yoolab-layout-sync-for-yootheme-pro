@@ -20,7 +20,7 @@ use function YOOtheme\app;
 
 /**
  * `php cli/joomla.php layoutsync:<list|show|restore|label|prune>`. The console is trusted like a
- * shell: restores run without a Joomla user and are recorded with author 0 ("console").
+ * shell: restores run without a Joomla user and are recorded with author 0 ("unknown user").
  */
 final class Command extends AbstractCommand
 {
@@ -85,7 +85,7 @@ final class Command extends AbstractCommand
         $platform = app(JoomlaPlatform::class);
         $rows = array_map(static fn($e) => [
             $e->id, gmdate('Y-m-d H:i:s', $e->createdAt), $e->kind->value, $e->item, $e->name, $e->action,
-            $platform->userName($e->authorId) ?: ($e->authorId === 0 ? 'console' : "#{$e->authorId}"), $e->label ?? '',
+            $platform->userName($e->authorId) ?: ($e->authorId === 0 ? 'unknown user' : "#{$e->authorId}"), $e->label ?? '',
         ], app(Store::class)->query($kind, is_string($item) ? $item : null, (int) $input->getOption('limit')));
         $head = ['id', 'when', 'kind', 'item', 'name', 'action', 'author', 'label'];
 

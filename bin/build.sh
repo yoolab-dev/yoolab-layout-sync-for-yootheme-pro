@@ -20,6 +20,7 @@ target="${1:-all}"
 version="${2:-0.0.0-dev}"
 dist="$root/dist"
 slug=yoolab-layout-sync-for-yootheme-pro
+severity=0 # of the vulnerability this version fixes: 0 none, 1 low, 2 medium, 3 high, 4 critical (Joomla's <security>)
 # File times come from the last commit (SOURCE_DATE_EPOCH convention): the same commit gives the
 # same bytes, and each release gets new times, so PHP's opcache (which compares mtimes) never keeps
 # running the previous version after an update. A tree with uncommitted changes uses "now".
@@ -70,7 +71,8 @@ stage() {
 }
 
 # update_xml: the feed the manifest's <updateservers> points to. Minimums match build/joomla/script.php,
-# which also checks the patch versions (5.4.12 / 6.2.2) that the feed cannot express.
+# which also checks the patch versions (5.4.12 / 6.2.2) that the feed cannot express. The last security release stays
+# listed after this one: Joomla then marks the update as a security fix for sites that skipped it.
 update_xml() {
     local zip="$slug-joomla-$version.zip"
     local repo="https://github.com/yoolab-dev/$slug/releases"
@@ -94,7 +96,9 @@ update_xml() {
         <sha512>$sha</sha512>
         <targetplatform name="joomla" version="(5\.4|6\.\d)"/>
         <php_minimum>8.3</php_minimum>
+        <security>$severity</security>
     </update>
+$(cat "$root/bin/last-security-release.xml" 2>/dev/null || true)
 </updates>
 XML
     echo "build: $dist/layoutsync-joomla-update.xml"

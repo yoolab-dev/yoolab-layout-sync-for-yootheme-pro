@@ -25,6 +25,20 @@ final class Schema
         return $wpdb->prefix . 'layoutsync_blobs';
     }
 
+    /**
+     * `wpmu_drop_tables`: when a network deletes a site, WordPress drops these with the site's own tables.
+     *
+     * @param array<string> $tables
+     * @return array<string>
+     */
+    public static function withSite(array $tables, int $site): array
+    {
+        global $wpdb;
+        $prefix = $wpdb->get_blog_prefix($site);
+
+        return [...$tables, "{$prefix}layoutsync_events", "{$prefix}layoutsync_blobs"];
+    }
+
     public static function ensure(): void
     {
         if (get_option(self::OPTION) === self::VERSION) {

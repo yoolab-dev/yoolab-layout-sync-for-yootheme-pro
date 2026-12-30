@@ -9,12 +9,16 @@ defined('_JEXEC') or exit;
 use Joomla\Application\ApplicationEvents;
 use Joomla\Application\Event\ApplicationEvent;
 use Joomla\CMS\Application\ConsoleApplication;
+use Joomla\CMS\Event\Privacy\ExportRequestEvent;
+use Joomla\CMS\Event\Privacy\RemoveDataEvent;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Event\EventInterface;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
 use LayoutSync\Joomla\Console\Command;
+use LayoutSync\Joomla\JoomlaStore;
 use LayoutSync\Joomla\Maintenance;
+use LayoutSync\Joomla\Privacy;
 use LayoutSync\Joomla\Recorder;
 use LayoutSync\Log;
 use YOOtheme\Application;
@@ -36,6 +40,9 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
             ApplicationEvents::BEFORE_EXECUTE => 'registerCommands',
             // After the response is sent, so the daily retention never slows a page down.
             'onAfterRespond' => ['onAfterRespond', Priority::MIN],
+            // The privacy component loads only the "privacy" plugins for these, but asks every loaded one.
+            'onPrivacyExportRequest' => 'onPrivacyExportRequest',
+            'onPrivacyRemoveData' => 'onPrivacyRemoveData',
         ];
     }
 
@@ -65,6 +72,23 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
     public function onContentAfterSave(EventInterface $event): void
     {
         $this->article($event, 'afterArticle');
+    }
+
+    /** No account with that e-mail address: nothing here is about that person. */
+    public function onPrivacyExportRequest(ExportRequestEvent $event): void
+    {
+        $user = (int) $event->getUser()?->id;
+        if ($user > 0) {
+            $event->addResult([(new Privacy(new JoomlaStore()))->export($user)]);
+        }
+    }
+
+    public function onPrivacyRemoveData(RemoveDataEvent $event): void
+    {
+        $user = (int) $event->getUser()?->id;
+        if ($user > 0) {
+            (new Privacy(new JoomlaStore()))->erase($user);
+        }
     }
 
     public function registerCommands(ApplicationEvent $event): void

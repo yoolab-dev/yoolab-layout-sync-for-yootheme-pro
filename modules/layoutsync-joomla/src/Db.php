@@ -23,7 +23,7 @@ final class Db
     public static function storageRaw(): string
     {
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('custom_data'))
             ->from($db->quoteName('#__extensions'))
             ->where([$db->quoteName('element') . ' = ' . $db->quote('yootheme'), $db->quoteName('folder') . ' = ' . $db->quote('system')]);
@@ -34,7 +34,7 @@ final class Db
     public static function setStorageRaw(string $json): void
     {
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->update($db->quoteName('#__extensions'))
             ->set($db->quoteName('custom_data') . ' = :data')
             ->where([$db->quoteName('element') . ' = ' . $db->quote('yootheme'), $db->quoteName('folder') . ' = ' . $db->quote('system')])
@@ -50,13 +50,14 @@ final class Db
         }
 
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('id'))
             ->from($db->quoteName('#__template_styles'))
             ->where([$db->quoteName('template') . ' = ' . $db->quote('yootheme'), $db->quoteName('client_id') . ' = 0'])
-            ->order([$db->quoteName('home') . ' DESC', $db->quoteName('id') . ' ASC']);
+            ->order([$db->quoteName('home') . ' DESC', $db->quoteName('id') . ' ASC'])
+            ->setLimit(1);
 
-        return (int) $db->setQuery($query, 0, 1)->loadResult();
+        return (int) $db->setQuery($query)->loadResult();
     }
 
     /** The theme config JSON exactly as YOOtheme's CustomizerController stored it. */
@@ -74,7 +75,7 @@ final class Db
         $json = json_encode($params, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->update($db->quoteName('#__template_styles'))
             ->set($db->quoteName('params') . ' = :params')
             ->where($db->quoteName('id') . ' = :id')
@@ -86,7 +87,7 @@ final class Db
     public static function articleFulltext(int $id): ?string
     {
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('fulltext'))
             ->from($db->quoteName('#__content'))
             ->where($db->quoteName('id') . ' = :id')
@@ -99,7 +100,7 @@ final class Db
     public static function articleTitle(int $id): string
     {
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('title'))
             ->from($db->quoteName('#__content'))
             ->where($db->quoteName('id') . ' = :id')
@@ -112,7 +113,7 @@ final class Db
     public static function articleAuthor(int $id): ?int
     {
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('created_by'))
             ->from($db->quoteName('#__content'))
             ->where($db->quoteName('id') . ' = :id')
@@ -127,7 +128,7 @@ final class Db
     public static function pluginParams(): array
     {
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('params'))
             ->from($db->quoteName('#__extensions'))
             ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
@@ -141,7 +142,7 @@ final class Db
     {
         $db = self::db();
         $json = json_encode($params, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->update($db->quoteName('#__extensions'))
             ->set($db->quoteName('params') . ' = :params')
             ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')])
@@ -152,7 +153,7 @@ final class Db
     public static function state(string $name): mixed
     {
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('value'))
             ->from($db->quoteName('#__layoutsync_state'))
             ->where($db->quoteName('name') . ' = :name')
@@ -160,6 +161,23 @@ final class Db
         $raw = $db->setQuery($query)->loadResult();
 
         return is_string($raw) ? json_decode($raw, true) : null;
+    }
+
+    /** @return array<string, mixed> the states whose name starts with $prefix */
+    public static function states(string $prefix): array
+    {
+        $db = self::db();
+        $query = $db->createQuery()
+            ->select($db->quoteName(['name', 'value']))
+            ->from($db->quoteName('#__layoutsync_state'));
+        $states = [];
+        foreach ($db->setQuery($query)->loadAssocList() as $row) {
+            if (str_starts_with((string) $row['name'], $prefix)) {
+                $states[(string) $row['name']] = json_decode((string) $row['value'], true);
+            }
+        }
+
+        return $states;
     }
 
     public static function setState(string $name, mixed $value): void
@@ -175,7 +193,7 @@ final class Db
     private static function styleParams(int $styleId): string
     {
         $db = self::db();
-        $query = $db->getQuery(true)
+        $query = $db->createQuery()
             ->select($db->quoteName('params'))
             ->from($db->quoteName('#__template_styles'))
             ->where($db->quoteName('id') . ' = :id')

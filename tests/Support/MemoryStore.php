@@ -67,6 +67,16 @@ class MemoryStore implements Store
         $this->events[$id] = new Event($e->id, $e->kind, $e->item, $e->name, $e->action, $e->authorId, $e->tab, $e->createdAt, $e->beforeHash, $e->afterHash, $e->groupId, $label);
     }
 
+    public function forgetAuthor(int $author): int
+    {
+        $theirs = array_filter($this->events, static fn(Event $e) => $e->authorId === $author);
+        foreach ($theirs as $id => $e) {
+            $this->events[$id] = new Event($e->id, $e->kind, $e->item, $e->name, $e->action, 0, $e->tab, $e->createdAt, $e->beforeHash, $e->afterHash, $e->groupId, $e->label);
+        }
+
+        return count($theirs);
+    }
+
     public function delete(array $ids): void
     {
         foreach ($ids as $id) {

@@ -68,7 +68,7 @@ wp layoutsync prune                         # also daily: keep 50 per item + 90 
 
 Run WP-CLI with `--user=<admin>`: restores are permission-checked and attributed.
 
-Joomla, same verbs (the console is trusted like a shell; restores are recorded as `console`):
+Joomla, same verbs (the console is trusted like a shell; restores are recorded as "unknown user"):
 
 ```
 php cli/joomla.php layoutsync:list [--kind=page] [--item=<style>:<group>|<id>] [--limit=20] [--format=csv]
@@ -102,6 +102,32 @@ setup is needed. The CLI `prune` uses the same settings.
 The Joomla console cannot restore **article layouts**: YOOtheme renders the article HTML with
 services that need a web application. It refuses and says so; use the History panel.
 
+## Privacy
+
+**What is stored about people:** the number of the account that made each change, and of the last one to save the theme
+settings. No name, e-mail address or IP address: the History panel reads the name from the account. When the conflict guard
+refuses a save, the number of the account that saved before goes to the server's PHP error log too.
+
+**What the versions contain:** what your pages, templates and settings held, so also personal data you published there.
+Privacy requests do not search the versions.
+
+**Where and for how long:** in your site's own database, sent to nobody. Entries stay for at least 90 days; the last 50 versions
+of each item and named versions stay longer. Both numbers are settings (above).
+
+**When someone asks for their data:**
+
+| | WordPress | Joomla |
+|---|---|---|
+| Export: what they changed and when | Tools → Export Personal Data | Users → Privacy → Requests |
+| Erase | Tools → Erase Personal Data | Users → Privacy → Requests |
+| Text for your privacy policy | Settings → Privacy → Policy Guide | – |
+
+Erasing takes the person off the history, and their entries then show "Unknown user". The versions stay, because they are
+your site's restore points. On a WordPress network each site has its own history: answer the request on every site.
+
+**Answer the request before you delete the account.** Both systems find the person by the e-mail address of the account. After
+the account is deleted, its entries show only the number (`#12`).
+
 ## How (WordPress hooks)
 
 | Data | Hook | Notes |
@@ -124,14 +150,15 @@ Install or upgrade with the package from `bin/build.sh joomla`. Tables come from
 and, on upgrades, from `sql/updates/mysql/`. The plugin files must be writable by the web user,
 or Joomla aborts the upgrade halfway.
 
-Joomla: MySQL or MariaDB only (the install SQL and two queries are MySQL-specific; PostgreSQL is
-not supported).
+Joomla: MySQL or MariaDB only (the install SQL and two queries are MySQL-specific). The installer
+refuses any other database.
 
 A failure while recording is logged as JSON on the PHP error log
 (`{"plugin":"layoutsync","level":"ERROR","event":"record_failed",…}`) and never blocks the save.
 History is kept on uninstall unless the "Delete history on uninstall" setting is on (or, on
 WordPress, `LAYOUTSYNC_DELETE_HISTORY_ON_UNINSTALL` is `true`). The settings themselves are always
-removed on uninstall.
+removed on uninstall. On a WordPress network, deleting a site deletes its history too, as long as the plugin is active
+for the whole network.
 
 ## Release audit
 
@@ -147,9 +174,9 @@ YOOtheme code. YOOtheme 5.0.60: all 12 (WordPress) / 13 (Joomla) markers pass.
 modules/layoutsync/            core, plain PHP 8.3 (no WordPress): Diff, Items, History, Store,
                                ConflictGuard, WipeGuard, Retention, Restorer, YOOtheme listeners,
                                Http/HistoryController (panel routes), assets/panel.js, clipboard.js
-modules/layoutsync-wordpress/  Schema, WpdbStore, WordpressTarget, Recorder, Cli, Maintenance
+modules/layoutsync-wordpress/  Schema, WpdbStore, WordpressTarget, Recorder, Cli, Maintenance, Privacy
 modules/layoutsync-joomla/     Db, JoomlaStore, JoomlaTarget, JoomlaPlatform, Recorder, Console,
-                               Maintenance (daily prune)
+                               Maintenance (daily prune), Privacy
 build/wordpress/               plugin entry file, uninstall
 build/joomla/                  manifest, service provider, plugin class, install script, SQL
 bin/build.sh, bin/audit        packages; release audit of a YOOtheme version
@@ -160,7 +187,7 @@ tests/e2e/                     sandbox suites (WP-CLI, browser)
 ## Checks (all local; the e2e suites need our sandbox and YOOtheme Pro)
 
 ```
-composer check                     # Pint, PHPStan level 8, Pest (60 tests), node --test (15 JS tests)
+composer check                     # Pint, PHPStan level 8, Pest (77 tests), node --test (16 JS tests)
 bin/audit yootheme_wp_5.0.60.zip   # does this YOOtheme still have what Layout Sync relies on?
 bin/build.sh all 0.3.0             # dist/layoutsync-{wordpress,joomla}-0.3.0.zip, the Joomla update
                                    # feed (attach it to EVERY release) + SHA256SUMS;

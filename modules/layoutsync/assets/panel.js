@@ -148,8 +148,9 @@ if (!registry || typeof yoo().http !== 'function') {
                 this.loadHistory();
             },
 
+            // No name: written without a sign-in (WP-CLI, the Joomla console), or by someone whose data was erased on request.
             authorName(name) {
-                return name || this.$t('System');
+                return name || this.$t('Unknown user');
             },
 
             eventTitle(e) {

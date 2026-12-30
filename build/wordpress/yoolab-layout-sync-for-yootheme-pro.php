@@ -17,6 +17,8 @@ defined('ABSPATH') || exit();
 
 use LayoutSync\Wordpress\Cli;
 use LayoutSync\Wordpress\OlderCopy;
+use LayoutSync\Wordpress\Privacy;
+use LayoutSync\Wordpress\Schema;
 use YOOtheme\Application;
 
 use function YOOtheme\app;
@@ -38,6 +40,13 @@ register_deactivation_hook(__FILE__, static function (): void {
     wp_clear_scheduled_hook('layoutsync_prune');
 });
 
+require __DIR__ . '/vendor/autoload.php';
+
+// Neither waits for YOOtheme Pro: the history stays when a site moves to another theme, and a network deletes its
+// sites from the main site, whatever theme that one uses.
+Privacy::register();
+add_filter('wpmu_drop_tables', [Schema::class, 'withSite'], 10, 2);
+
 // Based on the YOOtheme Starter Plugin entry file (MIT, see NOTICE).
 add_action('after_setup_theme', static function (): void {
     // YOOtheme Pro is not the active theme: stay inert, tell administrators why.
@@ -53,8 +62,6 @@ add_action('after_setup_theme', static function (): void {
 
         return;
     }
-
-    require __DIR__ . '/vendor/autoload.php';
 
     Application::getInstance()->load(__DIR__ . '/modules/*/bootstrap.php');
 

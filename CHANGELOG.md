@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **WordPress: personal data requests.** Tools → Export Personal Data now lists what a person changed and when.
+  Erase Personal Data takes that person off the history and keeps the versions, so you lose no restore point.
+- **WordPress: suggested text for your privacy policy** (Settings → Privacy → Policy Guide), with the number of days
+  and versions your site keeps.
+- **Joomla: the same for requests in Users → Privacy.**
+- README: a "Privacy" section with what is stored about people, where and for how long.
+
+### Changed
+
+- History entries without a person show "Unknown user" instead of "System" ("console" in the Joomla console). They were
+  made without signing in, or by someone whose data you erased.
+
+### Fixed
+
+- **Joomla on PostgreSQL:** the plugin installed without a warning, then never recorded anything. The installer now refuses
+  and says why. Layout Sync needs MySQL or MariaDB; if you have it on PostgreSQL, uninstall it.
+- **WordPress networks:** deleting a site left its history behind in the database. It is now deleted with the site, as long
+  as the plugin is active for the whole network.
+- **Joomla:** the update list now shows how serious a security fix is, also when you skipped the version that had it.
+- **Joomla:** the plugin no longer relies on three outdated Joomla functions, one of which Joomla 7 removes.
+
 ## [0.4.1] - 2026-12-28
 
 ### Security
