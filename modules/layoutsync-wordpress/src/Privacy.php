@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace LayoutSync\Wordpress;
 
-use LayoutSync\Typed;
 use LayoutSync\Event;
+use LayoutSync\Guard;
 use LayoutSync\Kind;
 use LayoutSync\Settings;
 use LayoutSync\Store;
+use LayoutSync\Typed;
 
 /**
  * WordPress's privacy tools. The history holds one thing about a person: the number of the account that made a
@@ -27,7 +28,8 @@ final class Privacy
     {
         $privacy = new self(new WpdbStore());
 
-        add_action('admin_init', [$privacy, 'suggestPolicy']);
+        // Runs on every request of the dashboard, saves included.
+        add_action('admin_init', static fn() => Guard::run('privacy text', $privacy->suggestPolicy(...)));
         add_filter('wp_privacy_personal_data_exporters', static fn(array $exporters): array => $exporters + ['layoutsync' => [
             'exporter_friendly_name' => 'Yoolab Layout Sync',
             'callback' => [$privacy, 'export'],
