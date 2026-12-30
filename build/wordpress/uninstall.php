@@ -7,8 +7,6 @@
 defined('WP_UNINSTALL_PLUGIN') || exit();
 
 $layoutsync_uninstall_site = static function (): void {
-    global $wpdb;
-
     wp_clear_scheduled_hook('layoutsync_prune');
     delete_option('layoutsync_last_config_save');
 
@@ -17,7 +15,8 @@ $layoutsync_uninstall_site = static function (): void {
         || (defined('LAYOUTSYNC_DELETE_HISTORY_ON_UNINSTALL') && LAYOUTSYNC_DELETE_HISTORY_ON_UNINSTALL === true);
     delete_option('layoutsync_settings');
 
-    if ($delete) {
+    $wpdb = $GLOBALS['wpdb'] ?? null;
+    if ($delete && $wpdb instanceof wpdb) {
         $wpdb->query('DROP TABLE IF EXISTS ' . $wpdb->prefix . 'layoutsync_events');
         $wpdb->query('DROP TABLE IF EXISTS ' . $wpdb->prefix . 'layoutsync_blobs');
         delete_option('layoutsync_db_version');

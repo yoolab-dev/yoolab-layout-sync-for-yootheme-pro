@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Wordpress;
 
+use LayoutSync\Guard;
 use LayoutSync\Log;
 use LayoutSync\Platform;
 use LayoutSync\Retention;
@@ -21,15 +22,15 @@ final class Maintenance
 
     public function init(): void
     {
-        Schema::ensure();
-        if (!wp_next_scheduled(self::CRON)) {
-            wp_schedule_event(time() + 3600, 'daily', self::CRON);
-        }
+        Guard::run('tables', Schema::ensure(...));
+        Guard::run('schedule', static fn() => wp_next_scheduled(self::CRON) || wp_schedule_event(time() + 3600, 'daily', self::CRON));
     }
 
     public function prune(): void
     {
-        $deleted = Retention::run($this->store, $this->platform, time());
-        Log::write('INFO', 'pruned', ['events' => $deleted]);
+        Guard::run('prune', function (): void {
+            $deleted = Retention::run($this->store, $this->platform, time());
+            Log::write('INFO', 'pruned', ['events' => $deleted]);
+        });
     }
 }

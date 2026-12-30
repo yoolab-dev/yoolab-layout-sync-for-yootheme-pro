@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Joomla;
 
+use LayoutSync\Typed;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
@@ -28,7 +29,7 @@ final class Db
             ->from($db->quoteName('#__extensions'))
             ->where([$db->quoteName('element') . ' = ' . $db->quote('yootheme'), $db->quoteName('folder') . ' = ' . $db->quote('system')]);
 
-        return (string) $db->setQuery($query)->loadResult();
+        return Typed::string($db->setQuery($query)->loadResult());
     }
 
     public static function setStorageRaw(string $json): void
@@ -45,8 +46,8 @@ final class Db
     /** The site style the customizer edits: YOOtheme's `theme.id` when known, else the default YOOtheme style. */
     public static function styleId(mixed $fromConfig = null): int
     {
-        if (is_numeric($fromConfig) && (int) $fromConfig > 0) {
-            return (int) $fromConfig;
+        if (is_numeric($fromConfig) && Typed::int($fromConfig) > 0) {
+            return Typed::int($fromConfig);
         }
 
         $db = self::db();
@@ -57,7 +58,7 @@ final class Db
             ->order([$db->quoteName('home') . ' DESC', $db->quoteName('id') . ' ASC'])
             ->setLimit(1);
 
-        return (int) $db->setQuery($query)->loadResult();
+        return Typed::int($db->setQuery($query)->loadResult());
     }
 
     /** The theme config JSON exactly as YOOtheme's CustomizerController stored it. */
@@ -106,7 +107,7 @@ final class Db
             ->where($db->quoteName('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
 
-        return (string) $db->setQuery($query)->loadResult();
+        return Typed::string($db->setQuery($query)->loadResult());
     }
 
     /** The article's author (0 = nobody), or null when there is no such article. */
@@ -121,7 +122,7 @@ final class Db
 
         $author = $db->setQuery($query)->loadResult();
 
-        return $author === null ? null : (int) $author;
+        return $author === null ? null : Typed::int($author);
     }
 
     /** @return array<mixed> params of plg_system_layoutsync */
@@ -132,7 +133,7 @@ final class Db
             ->select($db->quoteName('params'))
             ->from($db->quoteName('#__extensions'))
             ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
-        $params = json_decode((string) $db->setQuery($query)->loadResult(), true);
+        $params = json_decode(Typed::string($db->setQuery($query)->loadResult()), true);
 
         return is_array($params) ? $params : [];
     }
@@ -172,8 +173,8 @@ final class Db
             ->from($db->quoteName('#__layoutsync_state'));
         $states = [];
         foreach ($db->setQuery($query)->loadAssocList() as $row) {
-            if (str_starts_with((string) $row['name'], $prefix)) {
-                $states[(string) $row['name']] = json_decode((string) $row['value'], true);
+            if (str_starts_with(Typed::string($row['name']), $prefix)) {
+                $states[Typed::string($row['name'])] = json_decode(Typed::string($row['value']), true);
             }
         }
 
@@ -199,6 +200,6 @@ final class Db
             ->where($db->quoteName('id') . ' = :id')
             ->bind(':id', $styleId, ParameterType::INTEGER);
 
-        return (string) $db->setQuery($query)->loadResult();
+        return Typed::string($db->setQuery($query)->loadResult());
     }
 }

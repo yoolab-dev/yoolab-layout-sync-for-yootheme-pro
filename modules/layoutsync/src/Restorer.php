@@ -53,7 +53,14 @@ final class Restorer
         $this->history->muted(fn() => $this->target->write($event->kind, $event->item, $value));
         $name = $value === null ? $event->name : $this->target->name($event->kind, $event->item);
 
-        return $this->history->record([new Change($event->kind, $event->item, $name, $live, $value)], $author, null, 'restored')[0] ?? null;
+        try {
+            return $this->history->record([new Change($event->kind, $event->item, $name, $live, $value)], $author, null, 'restored')[0] ?? null;
+        } catch (\Throwable $e) {
+            // Without that entry nobody could undo the restore: put the live value back.
+            $this->history->muted(fn() => $this->target->write($event->kind, $event->item, $live));
+
+            throw $e;
+        }
     }
 
     private function event(int $id): Event

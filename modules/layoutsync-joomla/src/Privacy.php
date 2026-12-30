@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Joomla;
 
+use LayoutSync\Typed;
 use Joomla\Component\Privacy\Administrator\Export\Domain;
 use Joomla\Component\Privacy\Administrator\Export\Field;
 use Joomla\Component\Privacy\Administrator\Export\Item;
@@ -27,7 +28,7 @@ final class Privacy
         $domain->description = 'yoolab_layout_sync_history_data';
 
         foreach ($this->store->query(null, null, PHP_INT_MAX, 0, $user) as $event) {
-            $domain->addItem(self::item((string) $event->id, [
+            $domain->addItem(self::item(Typed::string($event->id), [
                 'date' => self::date($event->createdAt),
                 'kind' => $event->kind->value,
                 'item' => $event->name,
@@ -36,7 +37,7 @@ final class Privacy
         }
         foreach (Db::states(JoomlaPlatform::LAST_WRITER) as $name => $last) {
             if (self::isBy($last, $user)) {
-                $domain->addItem(self::item($name, ['date' => self::date((int) ($last['time'] ?? 0)), 'action' => 'last save of the theme settings']));
+                $domain->addItem(self::item($name, ['date' => self::date(Typed::int($last['time'] ?? 0)), 'action' => 'last save of the theme settings']));
             }
         }
 
@@ -57,7 +58,7 @@ final class Privacy
     /** @phpstan-assert-if-true array<mixed> $last */
     private static function isBy(mixed $last, int $user): bool
     {
-        return is_array($last) && (int) ($last['author'] ?? 0) === $user;
+        return is_array($last) && Typed::int($last['author'] ?? 0) === $user;
     }
 
     /** @param array<string, string> $fields */

@@ -41,7 +41,7 @@ return new class () implements InstallerScriptInterface {
             ->select($db->quoteName('params'))
             ->from($db->quoteName('#__extensions'))
             ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
-        $params = json_decode((string) $db->setQuery($query)->loadResult(), true);
+        $params = json_decode(is_string($stored = $db->setQuery($query)->loadResult()) ? $stored : '', true);
 
         if (is_array($params) && filter_var($params['delete_on_uninstall'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             foreach (self::TABLES as $table) {
@@ -60,9 +60,9 @@ return new class () implements InstallerScriptInterface {
 
         $problems = [];
         // Joomla ignores a minimum PHP in the install manifest; this is the only guard. The plugin's
-        // code targets PHP 8.3 and would break every request on older PHP with a parse error.
-        if (PHP_VERSION_ID < 80300) {
-            $problems[] = 'PHP 8.3 or newer (this site runs ' . PHP_VERSION . ')';
+        // code targets PHP 8.4 and would break every request on older PHP with a parse error.
+        if (PHP_VERSION_ID < 80400) {
+            $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
         }
         // The oldest supported branch and the current one, at the releases that fixed the critical
         // 2026 core advisories (CVE-2026-123214, CVE-2026-133347).

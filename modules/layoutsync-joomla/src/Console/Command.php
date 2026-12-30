@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Joomla\Console;
 
+use LayoutSync\Typed;
 use Joomla\Console\Command\AbstractCommand;
 use LayoutSync\Joomla\JoomlaPlatform;
 use LayoutSync\Kind;
@@ -86,7 +87,7 @@ final class Command extends AbstractCommand
         $rows = array_map(static fn($e) => [
             $e->id, gmdate('Y-m-d H:i:s', $e->createdAt), $e->kind->value, $e->item, $e->name, $e->action,
             $platform->userName($e->authorId) ?: ($e->authorId === 0 ? 'unknown user' : "#{$e->authorId}"), $e->label ?? '',
-        ], app(Store::class)->query($kind, is_string($item) ? $item : null, (int) $input->getOption('limit')));
+        ], app(Store::class)->query($kind, is_string($item) ? $item : null, Typed::int($input->getOption('limit'))));
         $head = ['id', 'when', 'kind', 'item', 'name', 'action', 'author', 'label'];
 
         if ($input->getOption('format') === 'csv') {
@@ -105,7 +106,7 @@ final class Command extends AbstractCommand
 
     private function show(InputInterface $input, SymfonyStyle $io): int
     {
-        $preview = app(Restorer::class)->preview((int) $input->getArgument('id'), $input->getOption('before') ? 'before' : 'after');
+        $preview = app(Restorer::class)->preview(Typed::int($input->getArgument('id')), $input->getOption('before') ? 'before' : 'after');
         if ($preview['changes'] === []) {
             $io->success('No difference: the live value already matches.');
 
@@ -123,7 +124,7 @@ final class Command extends AbstractCommand
 
     private function restore(InputInterface $input, SymfonyStyle $io): int
     {
-        $id = (int) $input->getArgument('id');
+        $id = Typed::int($input->getArgument('id'));
         $event = app(Store::class)->get($id) ?? throw new \InvalidArgumentException("event {$id} not found");
         if ($event->kind === Kind::Page) {
             // YOOtheme renders the article's HTML with services that need a web application.
@@ -140,10 +141,10 @@ final class Command extends AbstractCommand
 
     private function label(InputInterface $input, SymfonyStyle $io): int
     {
-        $id = (int) $input->getArgument('id');
+        $id = Typed::int($input->getArgument('id'));
         $store = app(Store::class);
         $store->get($id) ?? throw new \InvalidArgumentException("event {$id} not found");
-        $text = trim((string) $input->getArgument('text'));
+        $text = trim(Typed::string($input->getArgument('text')));
         $store->label($id, $text === '' ? null : $text);
         $io->success('Labelled.');
 

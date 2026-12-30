@@ -51,12 +51,12 @@ final class Recorder
         ));
 
         // Always, even while a restore mutes the history: the guard compares against this.
-        update_option(WordpressPlatform::LAST_WRITER, [
+        $this->safely('last_writer', fn() => update_option(WordpressPlatform::LAST_WRITER, [
             'tab' => $tab,
             'hash' => ConflictGuard::hash(is_string($value) ? $value : ''),
             'author' => $this->platform->currentUser(),
             'time' => time(),
-        ], false);
+        ], false));
 
         return $value;
     }

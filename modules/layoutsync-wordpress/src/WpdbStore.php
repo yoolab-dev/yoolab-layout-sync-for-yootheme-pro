@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Wordpress;
 
+use LayoutSync\Typed;
 use LayoutSync\Event;
 use LayoutSync\Kind;
 use LayoutSync\Store;
@@ -15,7 +16,7 @@ final class WpdbStore implements Store
 
     public function putBlob(string $hash, string $json): void
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         $data = gzcompress($json, 6);
         $stored = $wpdb->query($wpdb->prepare(
             'INSERT IGNORE INTO ' . Schema::blobs() . ' (hash, data, size) VALUES (%s, %s, %d)',
@@ -30,7 +31,7 @@ final class WpdbStore implements Store
 
     public function blob(string $hash): ?string
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         $data = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . Schema::blobs() . ' WHERE hash = %s', $hash));
         if (!is_string($data)) {
             return null;
@@ -43,8 +44,8 @@ final class WpdbStore implements Store
 
     public function add(Event $event): int
     {
-        global $wpdb;
-        $wpdb->insert(Schema::events(), [
+        $wpdb = Schema::db();
+        $stored = $wpdb->insert(Schema::events(), [
             'kind' => $event->kind->value,
             'item' => $event->item,
             'name' => mb_substr($event->name, 0, 255),
@@ -57,13 +58,19 @@ final class WpdbStore implements Store
             'group_id' => $event->groupId,
             'label' => $event->label,
         ], ['%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s']);
+        if ($stored === false) {
+            $error = $wpdb->last_error;
+            // The table may be gone, after a partial restore of the database for example: the next request checks and creates it.
+            delete_option(Schema::OPTION);
+            throw new \RuntimeException('Layout Sync: the change could not be stored: ' . $error);
+        }
 
-        return (int) $wpdb->insert_id;
+        return Typed::int($wpdb->insert_id);
     }
 
     public function get(int $id): ?Event
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Schema::events() . ' WHERE id = %d', $id), ARRAY_A);
 
         return is_array($row) ? self::event($row) : null;
@@ -71,7 +78,7 @@ final class WpdbStore implements Store
 
     public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0, ?int $author = null, ?int $since = null, ?int $until = null): array
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         $where = ['1 = 1'];
         $args = [];
         if ($kind !== null) {
@@ -96,18 +103,18 @@ final class WpdbStore implements Store
             ...$args,
         ), ARRAY_A);
 
-        return array_values(array_map(self::event(...), is_array($rows) ? $rows : []));
+        return array_map(self::event(...), $rows ?? []);
     }
 
     public function items(): array
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         $rows = $wpdb->get_results('SELECT DISTINCT kind, item FROM ' . Schema::events(), ARRAY_A);
         $pairs = [];
         foreach (is_array($rows) ? $rows : [] as $row) {
-            $kind = Kind::tryFrom((string) $row['kind']);
+            $kind = Kind::tryFrom(Typed::string($row['kind']));
             if ($kind !== null) {
-                $pairs[] = [$kind, (string) $row['item']];
+                $pairs[] = [$kind, Typed::string($row['item'])];
             }
         }
 
@@ -116,13 +123,13 @@ final class WpdbStore implements Store
 
     public function label(int $id, ?string $label): void
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         $wpdb->update(Schema::events(), ['label' => $label === null ? null : mb_substr($label, 0, 255)], ['id' => $id], ['%s'], ['%d']);
     }
 
     public function forgetAuthor(int $author): int
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         $changed = $wpdb->update(Schema::events(), ['author_id' => 0], ['author_id' => $author], ['%d'], ['%d']);
         if ($changed === false) {
             throw new \RuntimeException('Layout Sync: the author could not be removed: ' . $wpdb->last_error);
@@ -133,7 +140,7 @@ final class WpdbStore implements Store
 
     public function delete(array $ids): void
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         foreach (array_chunk(array_map('intval', $ids), 500) as $chunk) {
             $wpdb->query($wpdb->prepare(
                 'DELETE FROM ' . Schema::events() . ' WHERE id IN (' . implode(',', array_fill(0, count($chunk), '%d')) . ')',
@@ -144,7 +151,7 @@ final class WpdbStore implements Store
 
     public function pruneBlobs(): int
     {
-        global $wpdb;
+        $wpdb = Schema::db();
         $events = Schema::events();
         $deleted = $wpdb->query('DELETE b FROM ' . Schema::blobs() . " b
             LEFT JOIN {$events} e1 ON e1.before_hash = b.hash
@@ -157,20 +164,20 @@ final class WpdbStore implements Store
     /** @param array<string, mixed> $row */
     private static function event(array $row): Event
     {
-        $str = static fn(string $key): ?string => isset($row[$key]) && $row[$key] !== '' ? (string) $row[$key] : null;
+        $str = static fn(string $key): ?string => isset($row[$key]) && $row[$key] !== '' ? Typed::string($row[$key]) : null;
 
         return new Event(
-            (int) $row['id'],
-            Kind::from((string) $row['kind']),
-            (string) $row['item'],
-            (string) $row['name'],
-            (string) $row['action'],
-            (int) $row['author_id'],
+            Typed::int($row['id']),
+            Kind::from(Typed::string($row['kind'])),
+            Typed::string($row['item']),
+            Typed::string($row['name']),
+            Typed::string($row['action']),
+            Typed::int($row['author_id']),
             $str('tab'),
-            (int) $row['created_at'],
+            Typed::int($row['created_at']),
             $str('before_hash'),
             $str('after_hash'),
-            (string) $row['group_id'],
+            Typed::string($row['group_id']),
             $str('label'),
         );
     }

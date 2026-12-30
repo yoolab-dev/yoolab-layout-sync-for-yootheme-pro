@@ -9,9 +9,9 @@ its owners.
 | | Minimum | Tested on |
 |---|---|---|
 | YOOtheme Pro | 5.0.60 (older 5.0.x have critical security flaws) | 5.0.60 |
-| WordPress | 6.4 | 7.2 |
+| WordPress | 6.7 | 7.2 |
 | Joomla | 5.4.12 or 6.2.2, on MySQL or MariaDB | 5.4.12, 6.2.2 |
-| PHP | 8.3 | 8.3, 8.4 |
+| PHP | 8.4 | 8.4 |
 
 ## Install and update
 
@@ -26,8 +26,10 @@ install it like any plugin. The history starts with the next change.
   the older one, in that order: the history and settings are kept. If you delete the older copy
   while the new one is not active, its settings go with it, and the history too if "Delete the
   history when the plugin is uninstalled" is on.
-- **WordPress** does not announce new versions yet: watch the repository's releases and upload the
-  new zip over the old one. The history is kept.
+- **WordPress** shows new versions on the plugins screen from 0.5.0 on, with "update now" and automatic updates (off until
+  you turn them on). Coming from 0.4.x, upload the new zip over the old one once. The history is kept.
+- **Is the file ours?** Compare it with `SHA256SUMS` of the release, or ask GitHub which commit built it:
+  `gh attestation verify <file> --repo yoolab-dev/yoolab-layout-sync-for-yootheme-pro` (from 0.5.0).
 
 ## What it does
 
@@ -153,8 +155,11 @@ or Joomla aborts the upgrade halfway.
 Joomla: MySQL or MariaDB only (the install SQL and two queries are MySQL-specific). The installer
 refuses any other database.
 
-A failure while recording is logged as JSON on the PHP error log
-(`{"plugin":"layoutsync","level":"ERROR","event":"record_failed",…}`) and never blocks the save.
+**When the plugin breaks** (an update that stopped halfway, an error in its code, a missing table), your site and YOOtheme
+go on without it: pages show, the customizer opens and every save goes through. Only the history may miss a change, or the
+conflict guard may let a save pass. The PHP error log names the fault as JSON (`{"plugin":"layoutsync","level":"ERROR",…}`),
+and WordPress says on the dashboard when the plugin could not start. A restore that cannot be recorded is undone.
+
 History is kept on uninstall unless the "Delete history on uninstall" setting is on (or, on
 WordPress, `LAYOUTSYNC_DELETE_HISTORY_ON_UNINSTALL` is `true`). The settings themselves are always
 removed on uninstall. On a WordPress network, deleting a site deletes its history too, as long as the plugin is active
@@ -171,7 +176,7 @@ YOOtheme code. YOOtheme 5.0.60: all 12 (WordPress) / 13 (Joomla) markers pass.
 ## Layout
 
 ```
-modules/layoutsync/            core, plain PHP 8.3 (no WordPress): Diff, Items, History, Store,
+modules/layoutsync/            core, plain PHP 8.4 (no WordPress): Diff, Items, History, Store,
                                ConflictGuard, WipeGuard, Retention, Restorer, YOOtheme listeners,
                                Http/HistoryController (panel routes), assets/panel.js, clipboard.js
 modules/layoutsync-wordpress/  Schema, WpdbStore, WordpressTarget, Recorder, Cli, Maintenance, Privacy
@@ -181,65 +186,34 @@ build/wordpress/               plugin entry file, uninstall
 build/joomla/                  manifest, service provider, plugin class, install script, SQL
 bin/build.sh, bin/audit        packages; release audit of a YOOtheme version
 tests/Unit/                    Pest (core only)
-tests/e2e/                     sandbox suites (WP-CLI, browser)
+tests/e2e/                     its own lab, browser and console suites, fault and upgrade tests
 ```
 
-## Checks (all local; the e2e suites need our sandbox and YOOtheme Pro)
+## Checks (all local; the e2e suites need Docker and YOOtheme Pro)
 
 ```
-composer check                     # Pint, PHPStan level 8, Pest (77 tests), node --test (16 JS tests)
+composer check                     # Pint, PHPStan level 10, Pest, node --test
 bin/audit yootheme_wp_5.0.60.zip   # does this YOOtheme still have what Layout Sync relies on?
-bin/build.sh all 0.3.0             # dist/layoutsync-{wordpress,joomla}-0.3.0.zip, the Joomla update
-                                   # feed (attach it to EVERY release) + SHA256SUMS;
-                                   # reproducible: same commit, same bytes (times from the commit)
+bin/build.sh all 0.5.0             # dist/: both zips, their update files and SBOMs, SHA256SUMS; attach all of it to
+                                   # every release; reproducible: same commit, same bytes
 act -j check                       # the GitHub CI job, locally (static checks, unit tests, build)
 pre-commit run --all-files         # gitleaks
-tests/e2e/wp-cli.sh                # 22 checks on the sandbox (:8080)
-tests/e2e/joomla.sh                # 22 checks on the sandbox (:8090), YOOtheme routes + console (headed)
-tests/e2e/ui-conflict.sh           # 11 checks, real customizer, two users (headed)
-PLATFORM=joomla tests/e2e/ui-conflict.sh
-tests/e2e/ui-panel.sh              # 31 checks, History panel + settings (headed); PLATFORM=joomla too
-tests/e2e/rights.sh                # what a client or Manager may not restore or read (White Label
-                                   # active too): 11 checks; PLATFORM=joomla: 17
-tests/e2e/ui-clipboard.sh          # 26 checks, copy on WP, paste on WP and Joomla (headed)
-BROWSER=firefox tests/e2e/ui-panel.sh   # UI suites default to Chrome; needs Playwright's Firefox
-opengrep scan --config p/php --config p/secrets --config p/xss --config p/owasp-top-ten \
-  --exclude vendor --exclude dist modules build tests bin
+tests/e2e/lab/setup.sh             # once: WordPress, Joomla 6 and Joomla 5.4 with YOOtheme Pro
+tests/e2e/run.sh                   # every suite on the three sites; SUITES="ui-panel rights": only those
+BROWSER=firefox tests/e2e/run.sh   # default Chrome
+tests/e2e/faults.py wordpress      # the plugin broken in every way: saves still go through (also joomla, joomla54)
+VERSION=0.5.0 tests/e2e/upgrade.sh # over the last release, then an update offered and installed by the CMS
 ```
 
-Another stack than the sandbox: `WP_URL`, `JOOMLA_URL`, `LAB` (container name prefix) and `PB` (the
-folder that holds `sandbox/` and `.playwright/`).
-
-Results on 2026-12-24 (YOOtheme 5.0.60, clean installs, Chrome):
-
-| | WordPress 7.2 (PHP 8.4) | Joomla 6.2.2 (PHP 8.4) | Joomla 5.4.12 (PHP 8.3) |
-|---|---|---|---|
-| `wp-cli.sh` / `joomla.sh` | 22/22 | 22/22 | 22/22 |
-| `ui-panel.sh` | 31/31 | 31/31 | 31/31 |
-| `ui-conflict.sh` | 11/11 | 11/11 | 11/11 |
-| `ui-clipboard.sh` (both sites) | 26/26 | 26/26 | not run |
-
-Also run by hand: update from 0.2.0 on all three (history kept), the update offered and installed by
-Joomla from a local copy of the feed, uninstall on Joomla and on a WordPress multisite.
-
 CI (`.github/workflows/ci.yml`) runs the static checks, unit tests and the build; the e2e suites
-need YOOtheme Pro (commercial) and stay local. Actions are pinned by SHA; Dependabot updates wait
-7 days after a release.
-
-**e2e notes.** The sandbox is shared, so the suites touch only their own items. While the suites
-ran, other sessions saved the theme config (M3: the first run of `wp-cli.sh` and both
-`ui-conflict.sh` failed while two other sessions saved every few seconds, the guard refusing
-their stale tabs as designed; re-run in a quiet window, all green). Layout Sync recorded those saves; `wp-cli.sh` uses
-that history to tell foreign changes from its own, and `ui-conflict.sh` retries U6 only when the
-history shows a save newer than its reload.
+need YOOtheme Pro (commercial) and stay local. Actions are pinned by SHA.
 
 **Not covered yet:**
 - the 409 message shows the time in UTC, not in the site's timezone;
 - restoring a page writes the layout only, so page metadata is untouched;
 - Joomla config writes that bypass the customizer;
-- clipboard from Joomla to WordPress (WP → WP and WP → Joomla are tested), a render check of
-  the pasted page on the front end, and Firefox: the UI suites take `BROWSER=firefox`, but the
-  Playwright Firefox build that playwright-cli pins is not installed here, so they ran on Chrome only;
+- clipboard from Joomla to WordPress (WP → WP and WP → Joomla are tested), and a render check of
+  the pasted page on the front end;
 - the panel's strings are English only (they go through YOOtheme's `$t`, but no translations yet);
 - pasting a section or row through the "add element" modal (only elements; sections and rows
   paste with the hover gesture).

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Joomla;
 
+use LayoutSync\Typed;
 use Joomla\Database\ParameterType;
 use LayoutSync\Event;
 use LayoutSync\Kind;
@@ -69,7 +70,7 @@ final class JoomlaStore implements Store
         $db->insertObject(self::EVENTS, $row, 'id');
 
         // insertObject() writes the auto-increment id back into the object.
-        return (int) ($row->id ?? 0);
+        return Typed::int($row->id ?? 0);
     }
 
     public function get(int $id): ?Event
@@ -122,9 +123,9 @@ final class JoomlaStore implements Store
             ->from($db->quoteName(self::EVENTS));
         $pairs = [];
         foreach ($db->setQuery($query)->loadAssocList() as $row) {
-            $kind = Kind::tryFrom((string) $row['kind']);
+            $kind = Kind::tryFrom(Typed::string($row['kind']));
             if ($kind !== null) {
-                $pairs[] = [$kind, (string) $row['item']];
+                $pairs[] = [$kind, Typed::string($row['item'])];
             }
         }
 
@@ -178,20 +179,20 @@ final class JoomlaStore implements Store
     /** @param array<string, mixed> $row */
     private static function event(array $row): Event
     {
-        $str = static fn(string $key): ?string => isset($row[$key]) && $row[$key] !== '' ? (string) $row[$key] : null;
+        $str = static fn(string $key): ?string => isset($row[$key]) && $row[$key] !== '' ? Typed::string($row[$key]) : null;
 
         return new Event(
-            (int) $row['id'],
-            Kind::from((string) $row['kind']),
-            (string) $row['item'],
-            (string) $row['name'],
-            (string) $row['action'],
-            (int) $row['author_id'],
+            Typed::int($row['id']),
+            Kind::from(Typed::string($row['kind'])),
+            Typed::string($row['item']),
+            Typed::string($row['name']),
+            Typed::string($row['action']),
+            Typed::int($row['author_id']),
             $str('tab'),
-            (int) $row['created_at'],
+            Typed::int($row['created_at']),
             $str('before_hash'),
             $str('after_hash'),
-            (string) $row['group_id'],
+            Typed::string($row['group_id']),
             $str('label'),
         );
     }

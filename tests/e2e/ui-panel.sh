@@ -1,44 +1,19 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # JS/PHP code in single quotes is intentional
 # History panel in the real customizer: list, filters, named versions, restore through the
-# UIkit modal (library item and page/article layout). PLATFORM=wordpress (default) or joomla.
+# UIkit modal (library item and page/article layout). TARGET=wordpress (default), joomla or joomla54.
 # Touches only its own items: library `lse2e-panel`, page `lse2e-panel` (WP) / article
 # `lse2e-page` (Joomla); all removed at the end.
-# Needs: page-builder sandbox, Layout Sync installed, playwright-cli (headed, page-builder/.playwright).
 set -euo pipefail
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-PB="${PB:-$(cd "$HERE/../../../page-builder" && pwd)}"
-PW="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
-PLATFORM="${PLATFORM:-wordpress}"
-PASS="${ADMIN_PASSWORD:-yootheme-local-123}"
-BROWSER="${BROWSER:-chrome}"   # chrome or firefox
-S="lse2e-panel-$PLATFORM-$BROWSER"
+# shellcheck source=tests/e2e/suite.sh
+source "$(dirname "${BASH_SOURCE[0]}")/suite.sh"
+S="lse2e-panel-$TARGET-$BROWSER"
 ITEM=lse2e-panel
-fail=0
 
-if [[ "$PLATFORM" == joomla ]]; then
-  SITE=${JOOMLA_URL:-http://localhost:8090}
-  LOGIN="$SITE/administrator/index.php"
-  # YOOtheme's default template style: its id differs between Joomla versions.
-  STYLE="$(docker exec "${LAB:-yootheme-lab}-joomla-db-1" mariadb -uapp -papp-local joomla -N -e "SELECT id FROM joom_template_styles WHERE template = 'yootheme' AND client_id = 0 ORDER BY home DESC, id LIMIT 1")"
-  CUSTOMIZER="$LOGIN?option=com_ajax&p=customizer&templateStyle=$STYLE&format=html"
-else
-  SITE=${WP_URL:-http://localhost:8080}
-  LOGIN="$SITE/wp-login.php"
-  CUSTOMIZER="$SITE/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer"
-fi
-
-cd "$PB"
-
-pw() { timeout 60 "$PW" -s="$S" "$@" >/dev/null 2>&1 || true; }
-js() { timeout 60 "$PW" -s="$S" eval "$1" 2>/dev/null | sed -n 2p | jq -r 'if type == "string" then . else tojson end' 2>/dev/null || true; }
-check() { if [[ "$2" == *"$3"* ]]; then echo "PASS $1"; else echo "FAIL $1: got [$2], want [$3]"; fail=1; fi; }
-lacks() { if [[ "$2" != *"$3"* ]]; then echo "PASS $1"; else echo "FAIL $1: [$2] contains [$3]"; fail=1; fi; }
-wp() { (cd sandbox && docker compose run --rm -T "${ENVS[@]}" wp-cli wp --user=admin "$@" 2>/dev/null); }
-ENVS=()
-joomla() { docker exec -u www-data "${LAB:-yootheme-lab}-joomla-1" php /var/www/html/cli/joomla.php "$@" 2>&1; }
-sql() { docker exec "${LAB:-yootheme-lab}-joomla-db-1" mariadb -uapp -papp-local joomla -N -e "$1"; }
+# shellcheck disable=SC2329  # not every suite step uses it
+pw() { step "$S" "$@"; }
+js() { eval_in "$S" "$1"; }
 
 # History as CSV (id,when,kind,item,name,action,author,label), newest first.
 history() {
@@ -46,25 +21,25 @@ history() {
 }
 lib_name() {
   if [[ "$PLATFORM" == joomla ]]; then
-    sql "SELECT JSON_EXTRACT(custom_data, '\$.library.\"$ITEM\".name') FROM joom_extensions WHERE element = 'yootheme' AND folder = 'system'"
+    db "SELECT JSON_EXTRACT(custom_data, '\$.library.\"$ITEM\".name') FROM #__extensions WHERE element = 'yootheme' AND folder = 'system'"
   else
     wp eval 'echo json_encode(json_decode(get_option("yootheme"), true)["library"]["lse2e-panel"]["name"] ?? null), "\n";'
   fi
 }
 # Stored Layout Sync settings as JSON ('' when never saved).
 settings_raw() {
-  if [[ "$PLATFORM" == joomla ]]; then sql "SELECT params FROM joom_extensions WHERE element = 'layoutsync' AND folder = 'system'"; else wp option get layoutsync_settings --format=json || true; fi
+  if [[ "$PLATFORM" == joomla ]]; then db "SELECT params FROM #__extensions WHERE element = 'layoutsync' AND folder = 'system'"; else wp option get layoutsync_settings --format=json || true; fi
 }
 # shellcheck disable=SC2329  # invoked by the EXIT trap
 settings_put() {   # restores the raw value captured before the run
   if [[ "$PLATFORM" == joomla ]]; then
-    sql "UPDATE joom_extensions SET params = '${1//\'/\'\'}' WHERE element = 'layoutsync' AND folder = 'system'"
+    db "UPDATE #__extensions SET params = '${1//\'/\'\'}' WHERE element = 'layoutsync' AND folder = 'system'"
   elif [[ -z "$1" ]]; then wp option delete layoutsync_settings >/dev/null || true
   else ENVS=(-e "LS_RAW=$1"); wp eval 'update_option("layoutsync_settings", json_decode(getenv("LS_RAW"), true), false);' >/dev/null; ENVS=()
   fi
 }
 page_body() {
-  if [[ "$PLATFORM" == joomla ]]; then sql "SELECT \`fulltext\` FROM joom_content WHERE id = $PAGE"; else wp post get "$PAGE" --field=post_content; fi
+  if [[ "$PLATFORM" == joomla ]]; then db "SELECT \`fulltext\` FROM #__content WHERE id = $PAGE"; else wp post get "$PAGE" --field=post_content; fi
 }
 layout() { echo '{"type":"layout","children":[{"type":"section","name":"Panel Section","props":{},"children":[{"type":"row","children":[{"type":"column","props":{"width_medium":"1-1"},"children":[{"type":"text","props":{"content":"<p>'"$1"'</p>"}}]}]}]}]}'; }
 # Saves a page layout the way the platform's builder save does (WordPress: wp_update_post, which
@@ -80,9 +55,8 @@ page_save() {
 lib() { js "yootheme.http('builder/library')$1.res(r => String(r.status)).catch(e => 'ERR ' + e.status)"; }
 click() { js "() => { const el = $1; if (!el) return 'missing'; el.click(); return 'ok'; }"; }
 open_panel() {
-  pw goto "$CUSTOMIZER"; pw dialog-accept
-  for _ in $(seq 1 25); do [[ "$(js '() => String(typeof window.yootheme?.http)')" == function ]] && break; sleep 1; done
-  sleep 2
+  open_customizer "$S"
+  sleep 1
   click '[...document.querySelectorAll("a")].find(a => a.textContent.trim() === "Settings")' >/dev/null; sleep 1
   click '[...document.querySelectorAll("a")].find(a => a.textContent.trim() === "History")' >/dev/null
   for _ in $(seq 1 15); do [[ -n "$(js '() => document.querySelector("[data-layout-sync-history]") ? "y" : ""')" ]] && break; sleep 1; done
@@ -97,35 +71,28 @@ cleanup() {
   [[ -z "${SETTINGS_BEFORE+x}" ]] || settings_put "$SETTINGS_BEFORE"
   [[ "$(lib_name)" =~ ^(null|NULL)?$ ]] || lib ".query({id: '$ITEM'}).delete()" >/dev/null
   if [[ "$PLATFORM" == joomla ]]; then
-    docker exec "${LAB:-yootheme-lab}-joomla-1" sh -c 'php /tmp/lse2e-fixture.php delete; rm -f /tmp/lse2e-fixture.php' >/dev/null 2>&1 || true
+    compose exec -T "$TARGET" sh -c 'php /tmp/lse2e-fixture.php delete; rm -f /tmp/lse2e-fixture.php' >/dev/null 2>&1 || true
   else
     wp eval 'foreach (get_posts(["post_type" => "page", "name" => "lse2e-panel", "post_status" => "any"]) as $p) wp_delete_post($p->ID, true);' >/dev/null || true
   fi
-  pw goto about:blank; pw dialog-accept
-  "$PW" -s="$S" close >/dev/null 2>&1 || true
+  browser_close "$S"
 }
 trap cleanup EXIT
 
 SETTINGS_BEFORE="$(settings_raw)"
 echo "== login and fixtures ($PLATFORM)"
-# A fresh Joomla starts a welcome tour on the first admin login, which leaves the customizer.
-[[ "$PLATFORM" != joomla ]] || sql "UPDATE joom_guidedtours SET autostart = 0 WHERE autostart = 1"
-"$PW" -s="$S" open --headed --browser="$BROWSER" "$LOGIN" >/dev/null 2>&1 || true
-pw goto "$LOGIN"
+browser_open "$S"
+sign_in "$S" admin "$PASS"
 if [[ "$PLATFORM" == joomla ]]; then
-  pw fill '#mod-login-username' admin; pw fill '#mod-login-password' "$PASS"; pw click '#btn-login-submit'
-  docker cp "$HERE/joomla-fixture.php" "${LAB:-yootheme-lab}-joomla-1:/tmp/lse2e-fixture.php"
-  PAGE=$(docker exec "${LAB:-yootheme-lab}-joomla-1" php /tmp/lse2e-fixture.php | awk '{print $2}')
+  put_file joomla-fixture.php /tmp/lse2e-fixture.php
+  PAGE=$(php_file /tmp/lse2e-fixture.php | awk '{print $2}')
 else
-  pw fill '#user_login' admin; pw fill '#user_pass' "$PASS"; pw click '#wp-submit'
   ENVS=(-e "LS_BODY=<!-- $(layout 'Panel v1') -->")
   PAGE=$(wp eval 'foreach (get_posts(["post_type" => "page", "name" => "lse2e-panel", "post_status" => "any"]) as $p) wp_delete_post($p->ID, true);
     echo wp_insert_post(["post_type" => "page", "post_status" => "publish", "post_name" => "lse2e-panel", "post_title" => "LS E2E Panel", "post_content" => getenv("LS_BODY")]), "\n";' | tail -1)
   ENVS=()
 fi
-sleep 2
-pw goto "$CUSTOMIZER"
-for _ in $(seq 1 25); do [[ "$(js '() => String(typeof window.yootheme?.http)')" == function ]] && break; sleep 1; done
+open_customizer "$S"
 
 # Library item: added, changed (named "E2E Panel v2"), deleted. Page: v2, then v3.
 lib ".post({id: '$ITEM', element: {name: 'E2E Panel v1', type: 'layout', children: []}})" >/dev/null

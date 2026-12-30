@@ -4,10 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-30
+
+**This version needs PHP 8.4 or newer.** On Joomla, look under *System → System Information*; on WordPress, under
+*Tools → Site Health → Info → Server*. With PHP 8.3, ask your host to switch the site to 8.4 first. Until then your site
+stays on 0.4.1, which keeps working but gets no more updates, security fixes included.
 
 ### Added
 
+- **Notice of new versions on WordPress.** The plugins screen shows new releases, with WordPress's own "update now" and
+  automatic updates (off until you turn them on). The downloaded file must match the checksum of the release, or nothing
+  is installed. Versions up to 0.4.1 do not look for updates on WordPress: install this one by hand, once. Joomla already
+  shows new releases under *System → Update → Extensions*.
+- Each release comes with a list of what is inside it (SBOM, CycloneDX format) and a signed record of how it was built.
 - **WordPress: personal data requests.** Tools → Export Personal Data now lists what a person changed and when.
   Erase Personal Data takes that person off the history and keeps the versions, so you lose no restore point.
 - **WordPress: suggested text for your privacy policy** (Settings → Privacy → Policy Guide), with the number of days
@@ -17,12 +26,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **WordPress 6.7 or newer is required** (it was 6.4).
+- **PHP 8.4 or newer is required** (it was 8.3). Neither CMS installs this version on an older PHP.
+- **A fault in the plugin never stops a save or a page.** After an interrupted update or an error in its code, your site and
+  YOOtheme go on without it, and WordPress says so on the dashboard. The history may miss changes until it is repaired.
 - **Author:** Yoolab (https://yoolab.dev, hello@yoolab.dev) in the plugin headers and the licence. Nothing changes on your site.
 - History entries without a person show "Unknown user" instead of "System" ("console" in the Joomla console). They were
   made without signing in, or by someone whose data you erased.
 
 ### Fixed
 
+- **A restore that could not be recorded** stayed in place without a way back. It is now undone, and you see an error.
+- **WordPress:** when the history's tables were missing, nothing was recorded and nothing said so. The plugin now creates
+  them again.
 - **Joomla on PostgreSQL:** the plugin installed without a warning, then never recorded anything. The installer now refuses
   and says why. Layout Sync needs MySQL or MariaDB; if you have it on PostgreSQL, uninstall it.
 - **WordPress networks:** deleting a site left its history behind in the database. It is now deleted with the site, as long

@@ -23,6 +23,63 @@ if (!function_exists('get_option')) {
         public static array $policy = [];
     }
 
+    /** A database that keeps nothing: `$fails` makes every write fail, `$tables` are the tables it has. */
+    class wpdb
+    {
+        public string $prefix = 'wp_';
+        public string $last_error = '';
+        public int $insert_id = 0;
+        public bool $fails = false;
+
+        /** @var list<string> */
+        public array $tables = [];
+
+        public function get_blog_prefix(int $site): string
+        {
+            return "wp_{$site}_";
+        }
+
+        public function get_charset_collate(): string
+        {
+            return '';
+        }
+
+        public function esc_like(string $text): string
+        {
+            return $text;
+        }
+
+        public function prepare(string $query, mixed ...$args): string
+        {
+            return vsprintf($query, $args);
+        }
+
+        public function get_var(string $query): ?string
+        {
+            return array_find($this->tables, static fn(string $table): bool => str_ends_with($query, " {$table}"));
+        }
+
+        /** @param array<string, mixed> $data */
+        public function insert(string $table, array $data): int|false
+        {
+            $this->last_error = $this->fails ? 'no such table' : '';
+
+            return $this->fails ? false : ++$this->insert_id;
+        }
+    }
+
+    function delete_option(string $name): bool
+    {
+        unset(FakeWordpress::$options[$name]);
+
+        return true;
+    }
+
+    function dbDelta(string $queries): void
+    {
+        FakeWordpress::$options['asked'] = (FakeWordpress::$options['asked'] ?? 0) + 1;
+    }
+
     function get_option(string $name, mixed $default = false): mixed
     {
         return FakeWordpress::$options[$name] ?? $default;

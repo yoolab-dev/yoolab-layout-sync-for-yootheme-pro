@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Wordpress;
 
+use LayoutSync\Typed;
 use LayoutSync\AgencyKeys;
 use LayoutSync\Event;
 use LayoutSync\Kind;
@@ -34,8 +35,8 @@ final class WordpressPlatform implements Platform
         return [
             'tab' => is_string($last['tab'] ?? null) ? $last['tab'] : null,
             'hash' => $last['hash'],
-            'author' => (int) ($last['author'] ?? 0),
-            'time' => (int) ($last['time'] ?? 0),
+            'author' => Typed::int($last['author'] ?? 0),
+            'time' => Typed::int($last['time'] ?? 0),
         ];
     }
 
@@ -48,7 +49,7 @@ final class WordpressPlatform implements Platform
     {
         $user = $id > 0 ? get_userdata($id) : false;
 
-        return $user ? (string) $user->display_name : '';
+        return $user ? Typed::string($user->display_name) : '';
     }
 
     public function loadSettings(): array
@@ -75,7 +76,7 @@ final class WordpressPlatform implements Platform
 
     public function canRestore(Event $event): bool
     {
-        return $event->kind === Kind::Page ? current_user_can('edit_post', (int) $event->item) : $this->canView() && !AgencyKeys::protects($event);
+        return $event->kind === Kind::Page ? current_user_can('edit_post', Typed::int($event->item)) : $this->canView() && !AgencyKeys::protects($event);
     }
 
     public function canManage(): bool

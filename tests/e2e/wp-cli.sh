@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # single-quoted strings are PHP code for `wp eval`, not shell
-# WordPress e2e through WP-CLI on the page-builder sandbox (:8080), plugin installed and active.
+# WordPress e2e through WP-CLI on the lab, plugin installed and active.
 # Touches only its own items: library `lse2e-*`, config group `layoutsync_e2e`, page `lse2e-page`.
 # The theme config is hashed before and after: it must be unchanged.
 set -euo pipefail
 
-SANDBOX="${PB:-$(cd "$(dirname "$0")/../../../page-builder" && pwd)}/sandbox"
-fail=0
-
-wp() { (cd "$SANDBOX" && docker compose run --rm -T "${ENVS[@]}" wp-cli wp --user=admin "$@" 2>/dev/null); }
-ENVS=()
+# shellcheck source=tests/e2e/suite.sh
+source "$(dirname "${BASH_SOURCE[0]}")/suite.sh"
 php() { ENVS=(-e "LS_ARG=${2:-}"); wp eval "$1"; ENVS=(); }
-check() { if [[ "$2" == *"$3"* ]]; then echo "PASS $1"; else echo "FAIL $1: got [$2], want [$3]"; fail=1; fi; }
 last_id() { wp layoutsync list --item="$1" --limit=1 --format=csv | sed -n 2p | cut -d, -f1; }
 lib() { php 'echo json_encode(json_decode(get_option("yootheme"), true)["library"][getenv("LS_ARG")] ?? null), "\n";' "$1"; }
 # Writes like YOOtheme does: through its Storage service, flushed at shutdown.
@@ -98,7 +94,7 @@ echo "== cleanup check"
 if [[ "$(config_hash)" == "$START" ]]; then
     echo "PASS config unchanged"
 else
-    # The sandbox is shared: another session may save the config meanwhile. Layout Sync's own
+    # Somebody else may save the config meanwhile. Layout Sync's own
     # history must explain it with events for items this suite never touches.
     others=$(wp layoutsync list --kind=config-group --limit=200 --format=csv | awk -F, -v first="$FIRST" 'NR > 1 && $1 > first && $4 != "layoutsync_e2e" {print $4}' | sort -u | tr '\n' ' ')
     if [[ -n "$others" ]]; then

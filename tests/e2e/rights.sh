@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # JS/PHP code in single quotes is intentional
 # What a restore may not do, tried in the real customizer by a user who is not the site's administrator
-# (PLATFORM=wordpress, default, or joomla):
+# (TARGET=wordpress, default, joomla or joomla54):
 #   - Yoolab White Label running: its client may not restore a setting kept for the agency (`webp`), may
 #     restore any other, and the agency may restore both;
 #   - that user may not change Layout Sync's settings (they decide how long the history is kept);
@@ -9,56 +9,40 @@
 #     deleted for good, when its own rules are gone.
 # Touches only: the setting `webp` (put back), `layoutsync_e2e`, the user `lse2e-client` and, on Joomla, the
 # category `lse2e-closed` and the article `lse2e-rights`; all removed at the end.
-# Needs: page-builder sandbox, Layout Sync and White Label active, playwright-cli.
+# Needs gh, once, to download White Label.
 set -euo pipefail
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-PB="${PB:-$(cd "$HERE/../../../page-builder" && pwd)}"
-PW="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
-PLATFORM="${PLATFORM:-wordpress}"
-PASS="${ADMIN_PASSWORD:-yootheme-local-123}"
-LAB="${LAB:-yootheme-lab}"
+# shellcheck source=tests/e2e/suite.sh
+source "$(dirname "${BASH_SOURCE[0]}")/suite.sh"
 CLIENT_PASS="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24 || true)"
-A="lse2e-agency-$PLATFORM"
-C="lse2e-client-$PLATFORM"
-fail=0
+A="lse2e-agency-$TARGET-$BROWSER"
+C="lse2e-client-$TARGET-$BROWSER"
+fixture() { php_file /tmp/lse2e-rights.php "$@"; }
+js() { eval_in "$1" "$2"; }
 
-joomla() { docker exec -u www-data "$LAB-joomla-1" php /var/www/html/cli/joomla.php "$@" 2>&1; }
-sql() { docker exec "$LAB-joomla-db-1" mariadb -uapp -papp-local joomla -N -e "$1"; }
-fixture() { docker exec "$LAB-joomla-1" php /tmp/lse2e-rights.php "$@"; }
-wp() { (cd "$PB/sandbox" && docker compose run --rm -T wp-cli wp --user=admin "$@" 2>/dev/null); }
-check() { if [[ "$2" == *"$3"* ]]; then echo "PASS $1"; else echo "FAIL $1: got [$2], want [$3]"; fail=1; fi; }
-
-if [[ "$PLATFORM" == joomla ]]; then
-  LOGIN="${JOOMLA_URL:-http://localhost:8090}/administrator/index.php"
-  STYLE="$(sql "SELECT id FROM joom_template_styles WHERE template = 'yootheme' AND client_id = 0 ORDER BY home DESC, id LIMIT 1")"
-  CUSTOMIZER="$LOGIN?option=com_ajax&p=customizer&templateStyle=$STYLE&format=html"
-  FIELDS=('#mod-login-username' '#mod-login-password' '#btn-login-submit')
-else
-  SITE="${WP_URL:-http://localhost:8080}"
-  LOGIN="$SITE/wp-login.php"
-  CUSTOMIZER="$SITE/wp-admin/admin-ajax.php?action=yootheme&yootheme=customizer"
-  FIELDS=('#user_login' '#user_pass' '#wp-submit')
-fi
-
-cd "$PB"
-
-pw() { timeout 60 "$PW" -s="$1" "${@:2}" >/dev/null 2>&1 || true; }
-js() { timeout 60 "$PW" -s="$1" eval "$2" 2>/dev/null | sed -n 2p | jq -r 'if type == "string" then . else tojson end' 2>/dev/null || true; }
-login() { # <session> <user> <password>
-  pw "$1" open "$LOGIN"
-  pw "$1" fill "${FIELDS[0]}" "$2"; pw "$1" fill "${FIELDS[1]}" "$3"; pw "$1" click "${FIELDS[2]}"
-  sleep 3
-  pw "$1" goto "$CUSTOMIZER"
-  for _ in $(seq 1 20); do [[ "$(js "$1" 'String(typeof window.yootheme?.http)')" == function ]] && return; sleep 1; done
-  echo "FAIL $2 cannot open the customizer"; exit 1
+# White Label's released package, installed for this suite and removed again.
+wl=0.6.0
+package="$root/.playwright/yoolab-white-label-for-yootheme-pro-$PLATFORM-$wl.zip"
+[[ -f "$package" ]] || gh release download "v$wl" --repo yoolab-dev/yoolab-white-label-for-yootheme-pro --dir "$root/.playwright" --pattern "*-$PLATFORM-$wl.zip" >/dev/null
+white_label() { # <on|off>
+  if [[ "$PLATFORM" == wordpress && "$1" == on ]]; then
+    compose cp "$package" wordpress:/var/www/html/white-label.zip >/dev/null 2>&1
+    wp plugin install /var/www/html/white-label.zip --force --activate >/dev/null
+    compose exec -T wordpress rm -f white-label.zip
+  elif [[ "$PLATFORM" == wordpress ]]; then wp plugin uninstall yoolab-white-label-for-yootheme-pro --deactivate >/dev/null
+  elif [[ "$1" == on ]]; then
+    compose cp "$package" "$TARGET:/var/www/html/tmp/white-label.zip" >/dev/null 2>&1
+    compose exec -T "$TARGET" chown www-data: tmp/white-label.zip
+    joomla extension:install --path=tmp/white-label.zip -n >/dev/null
+    db "UPDATE #__extensions SET enabled = 1 WHERE element = 'whitelabel' AND folder = 'system'"
+  else joomla extension:remove "$(db "SELECT extension_id FROM #__extensions WHERE element = 'whitelabel' AND folder = 'system'")" -n >/dev/null; fi
 }
 # Joomla names a setting after its template style.
 key() { if [[ "$PLATFORM" == joomla ]]; then echo "$STYLE:$1"; else echo "$1"; fi; }
 # Layout Sync's own routes, as the panel calls them: prints the JSON answer or "ERR <status>".
 route() { js "$1" "yootheme.http('layout-sync/$2').post($3).json(r => JSON.stringify(r)).catch(e => 'ERR ' + e.status)"; }
 config() { # the stored theme settings as JSON
-  if [[ "$PLATFORM" == joomla ]]; then sql "SELECT JSON_UNQUOTE(JSON_EXTRACT(params, '\$.config')) FROM joom_template_styles WHERE id = $STYLE" --raw; else wp eval 'echo get_theme_mod("config"), "\n";'; fi
+  if [[ "$PLATFORM" == joomla ]]; then compose exec -T db mariadb -uroot -plab-local "${database[$TARGET]}" -N --raw -e "SELECT JSON_UNQUOTE(JSON_EXTRACT(params, '\$.config')) FROM $(prefix "$TARGET")template_styles WHERE id = $STYLE"; else wp eval 'echo get_theme_mod("config"), "\n";'; fi
 }
 stored() { config | jq -c ".$1"; }
 # The agency changes settings in the customizer: merges the given object into the stored config and saves it.
@@ -70,23 +54,25 @@ cleanup() {
   local drop
   drop="yootheme.http('customizer').post({config: (c => { delete c.layoutsync_e2e; $1 return c; })($(config))}).res(r => String(r.status)).catch(e => 'ERR ' + e.status)"
   [[ -z "${START:-}" ]] || js "$A" "$drop" >/dev/null
-  if [[ "$PLATFORM" == joomla ]]; then fixture delete >/dev/null || true; docker exec "$LAB-joomla-1" rm -f /tmp/lse2e-rights.php; else wp user delete lse2e-client --yes >/dev/null || true; fi
-  "$PW" -s="$A" close >/dev/null 2>&1 || true
-  "$PW" -s="$C" close >/dev/null 2>&1 || true
+  if [[ "$PLATFORM" == joomla ]]; then fixture delete >/dev/null || true; compose exec -T "$TARGET" rm -f /tmp/lse2e-rights.php; else wp user delete lse2e-client --yes >/dev/null || true; fi
+  browser_close "$A"; browser_close "$C"
+  white_label off || true
 }
+white_label on
 START="$(stored webp)"
 if [[ "$START" == null ]]; then trap 'cleanup "delete c.webp;"' EXIT; else trap 'cleanup "c.webp = $START;"' EXIT; fi
 
 if [[ "$PLATFORM" == joomla ]]; then
-  docker cp "$HERE/joomla-rights-fixture.php" "$LAB-joomla-1:/tmp/lse2e-rights.php"
+  put_file joomla-rights-fixture.php /tmp/lse2e-rights.php
   ART="$(fixture create "$CLIENT_PASS" | awk '/^article/ {print $2}')"
   [[ -n "$ART" ]] || { echo "FAIL fixture: $(fixture create "$CLIENT_PASS")"; exit 1; }
 else
+  wp user delete lse2e-client --yes >/dev/null || true # of a stopped run
   wp user create lse2e-client lse2e-client@example.test --role=editor --user_pass="$CLIENT_PASS" >/dev/null
   wp user add-cap lse2e-client edit_theme_options >/dev/null
 fi
-login "$A" admin "$PASS"
-login "$C" lse2e-client "$CLIENT_PASS"
+browser_open "$A"; sign_in "$A" admin "$PASS"; open_customizer "$A"
+browser_open "$C"; sign_in "$C" lse2e-client "$CLIENT_PASS"; open_customizer "$C"
 
 echo "== R1 White Label: the agency switches off WebP and changes another setting"
 check "R1 save on" "$(save '{webp: true, layoutsync_e2e: {v: 1}}')" "200"

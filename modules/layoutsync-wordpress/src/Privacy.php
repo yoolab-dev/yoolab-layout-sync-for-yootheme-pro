@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LayoutSync\Wordpress;
 
+use LayoutSync\Typed;
 use LayoutSync\Event;
 use LayoutSync\Kind;
 use LayoutSync\Settings;
@@ -89,7 +90,7 @@ final class Privacy
         $user = $this->user($email);
         $entries = $user === 0 ? 0 : $this->store->forgetAuthor($user);
         $last = get_option(WordpressPlatform::LAST_WRITER);
-        $saved = $user !== 0 && is_array($last) && (int) ($last['author'] ?? 0) === $user;
+        $saved = $user !== 0 && is_array($last) && Typed::int($last['author'] ?? 0) === $user;
         if ($saved) {
             update_option(WordpressPlatform::LAST_WRITER, ['author' => 0] + $last, false);
         }

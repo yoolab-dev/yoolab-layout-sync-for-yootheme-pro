@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LayoutSync\Listener;
 
 use LayoutSync\ConflictGuard;
+use LayoutSync\Guard;
 use LayoutSync\Platform;
 use LayoutSync\Settings;
 use YOOtheme\Config;
@@ -21,6 +22,11 @@ final class CustomizerListener
     ) {}
 
     public function handle(): void
+    {
+        Guard::run('save token', $this->add(...));
+    }
+
+    private function add(): void
     {
         if (!Settings::load($this->platform)->guard) {
             return;

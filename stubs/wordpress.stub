@@ -5,6 +5,7 @@ const ABSPATH = '';
 const WP_PLUGIN_DIR = '';
 const ARRAY_A = 'ARRAY_A';
 const WP_CLI = true;
+const HOUR_IN_SECONDS = 3600;
 
 class WP_Post
 {
@@ -22,6 +23,8 @@ class WP_User
 
 class WP_Error
 {
+    /** @param array<string, mixed> $data */
+    public function __construct(string $code = '', string $message = '', array $data = []) {}
     public function get_error_message(): string {}
 }
 
@@ -31,6 +34,7 @@ class wpdb
     public int $insert_id;
     public string $last_error;
 
+    public function esc_like(string $text): string {}
     public function prepare(string $query, mixed ...$args): string {}
     public function query(string $query): int|bool {}
     public function get_var(string $query): ?string {}
@@ -115,3 +119,17 @@ function home_url(string $path = "", ?string $scheme = null): string {}
 function get_site_option(string $option, mixed $default_value = false): mixed {}
 function wp_delete_file(string $file): bool {}
 function wp_die(string $message = ''): never {}
+function esc_url(string $url): string {}
+function remove_filter(string $hook_name, callable $callback, int $priority = 10): bool {}
+function plugin_basename(string $file): string {}
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, mixed>|WP_Error
+ */
+function wp_safe_remote_get(string $url, array $args = []): array|WP_Error {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_response_code(array|WP_Error $response): int|string {}
+/** @param array<string, mixed>|WP_Error $response */
+function wp_remote_retrieve_body(array|WP_Error $response): string {}
+function download_url(string $url, int $timeout = 300, bool $signature_verification = false): string|WP_Error {}
+function get_site_transient(string $transient): mixed {}
