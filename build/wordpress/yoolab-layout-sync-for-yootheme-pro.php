@@ -4,8 +4,8 @@
  * Plugin URI: https://github.com/yoolab-dev/yoolab-layout-sync-for-yootheme-pro
  * Description: Version history, restore and a concurrent-save guard for YOOtheme Pro settings, templates, library and page layouts. Not affiliated with YOOtheme GmbH.
  * Version: {{VERSION}}
- * Author: Lucas C.S.
- * Author URI: https://github.com/lucascouts
+ * Author: Yoolab
+ * Author URI: https://yoolab.dev
  * License: MIT
  * License URI: https://opensource.org/license/mit
  * Text Domain: yoolab-layout-sync-for-yootheme-pro
