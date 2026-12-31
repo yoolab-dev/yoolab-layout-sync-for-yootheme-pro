@@ -12,6 +12,7 @@ use Joomla\CMS\Application\ConsoleApplication;
 use Joomla\CMS\Event\Privacy\ExportRequestEvent;
 use Joomla\CMS\Event\Privacy\RemoveDataEvent;
 use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\Event\AbstractEvent;
 use Joomla\Event\EventInterface;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
@@ -30,6 +31,7 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
 {
     private static bool $booted = false;
 
+    /** @return array<string, string|array{0: string, 1: int}> */
     public static function getSubscribedEvents(): array
     {
         return [
@@ -148,7 +150,7 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
 
     private function article(EventInterface $event, string $method): void
     {
-        $args = $event->getArguments();
+        $args = $event instanceof AbstractEvent ? $event->getArguments() : [];
         $item = $args['subject'] ?? $args['item'] ?? $args[1] ?? null;
         if (!self::$booted || ($args['context'] ?? $args[0] ?? '') !== 'com_content.article' || !is_object($item)) {
             return;

@@ -1,8 +1,11 @@
+includes:
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon
+
 parameters:
     level: 10
     # The plugin floor (composer.json "php": ">=8.4"): newer syntax is an error even on a newer PHP.
     phpVersion: 80400
-    # Defined by WordPress at runtime; their stub values must not be treated as constant.
+    # Set per site/request; their stub values are placeholders.
     dynamicConstantNames:
         - WP_CLI
         - ABSPATH
@@ -22,15 +25,21 @@ parameters:
         - build/joomla/services/provider.php
         - build/joomla/script.php
         - build/wordpress/uninstall.php
-    stubFiles:
-        - stubs/yootheme.stub
-        - stubs/whitelabel.stub
-        - stubs/wordpress.stub
-        - stubs/wpcli-utils.stub
-        - stubs/joomla.stub
+    # The CMSs' real code, read and never run. WordPress: stubs generated from its code (Composer). Joomla: the
+    # newest line here, the oldest in phpstan.joomla5.neon; bin/joomla-source.sh fetches both.
     scanFiles:
+        - vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
+        - stubs/wordpress.stub
+        - stubs/wp-cli.stub
+        - stubs/joomla.stub
         - stubs/yootheme.stub
         - stubs/whitelabel.stub
-        - stubs/wordpress.stub
-        - stubs/wpcli-utils.stub
-        - stubs/joomla.stub
+    scanDirectories:
+        - vendor/joomla-cms/6/libraries
+    ignoreErrors:
+        # AdminModel::save() reports a failed save only through setError(), on Joomla 5.4 and 6 alike: getError() is the one
+        # way to say why an article was not restored. Joomla 7 removes both; the release that supports it catches exceptions.
+        -
+            identifier: method.deprecated
+            message: '#^Call to deprecated method getError\(\) of class Joomla\\CMS\\MVC\\Model\\BaseModel#'
+            path: modules/layoutsync-joomla/src/JoomlaTarget.php

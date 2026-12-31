@@ -70,7 +70,7 @@ final class WordpressTarget implements Target
     {
         $post = get_post($id);
 
-        return $post ? PageLayout::extract(Typed::string($post->post_content)) : null;
+        return $post instanceof \WP_Post ? PageLayout::extract(Typed::string($post->post_content)) : null;
     }
 
     private static function map(Kind $kind): string

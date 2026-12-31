@@ -70,7 +70,9 @@ final class JoomlaPlatform implements Platform
         if ($id <= 0) {
             return '';
         }
-        $user = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($id);
+        $users = Factory::getContainer()->get(UserFactoryInterface::class);
+        $users instanceof UserFactoryInterface || throw new \UnexpectedValueException('Joomla has no user factory');
+        $user = $users->loadUserById($id);
 
         return Typed::string($user->name ?: $user->username);
     }

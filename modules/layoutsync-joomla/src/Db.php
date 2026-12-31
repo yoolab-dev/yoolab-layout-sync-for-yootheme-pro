@@ -6,8 +6,10 @@ namespace LayoutSync\Joomla;
 
 use LayoutSync\Typed;
 use Joomla\CMS\Factory;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\ParameterType;
+use Joomla\Database\QueryInterface;
 
 /**
  * Where YOOtheme keeps its data on Joomla, read and written the way YOOtheme does:
@@ -18,16 +20,49 @@ final class Db
 {
     public static function db(): DatabaseInterface
     {
-        return Factory::getContainer()->get(DatabaseInterface::class);
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+
+        return $db instanceof DatabaseInterface ? $db : throw new \UnexpectedValueException('Joomla has no database');
+    }
+
+    /**
+     * A new query. Joomla 5.4's DatabaseInterface has no createQuery(), only its drivers have it; Joomla 6 declares it.
+     * getQuery(true) exists on both and logs a deprecation. For the release that drops Joomla 5: self::db()->createQuery().
+     */
+    public static function query(): QueryInterface
+    {
+        $db = self::db();
+
+        return $db instanceof DatabaseDriver ? $db->createQuery() : $db->getQuery(true);
+    }
+
+    /**
+     * The rows of a query, each as column => value. loadAssocList() declares "mixed".
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function rows(QueryInterface|string $query): array
+    {
+        $rows = self::db()->setQuery($query)->loadAssocList();
+
+        return array_map(Typed::map(...), is_array($rows) ? array_values($rows) : []);
+    }
+
+    /** quoteName() declares "array|string" whatever it is given; one name gives one string. */
+    public static function name(string $name): string
+    {
+        $quoted = self::db()->quoteName($name);
+
+        return is_string($quoted) ? $quoted : throw new \UnexpectedValueException('quoteName() gave no string for ' . $name);
     }
 
     public static function storageRaw(): string
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('custom_data'))
-            ->from($db->quoteName('#__extensions'))
-            ->where([$db->quoteName('element') . ' = ' . $db->quote('yootheme'), $db->quoteName('folder') . ' = ' . $db->quote('system')]);
+        $query = self::query()
+            ->select(self::name('custom_data'))
+            ->from(self::name('#__extensions'))
+            ->where([self::name('element') . ' = ' . $db->quote('yootheme'), self::name('folder') . ' = ' . $db->quote('system')]);
 
         return Typed::string($db->setQuery($query)->loadResult());
     }
@@ -35,10 +70,10 @@ final class Db
     public static function setStorageRaw(string $json): void
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->update($db->quoteName('#__extensions'))
-            ->set($db->quoteName('custom_data') . ' = :data')
-            ->where([$db->quoteName('element') . ' = ' . $db->quote('yootheme'), $db->quoteName('folder') . ' = ' . $db->quote('system')])
+        $query = self::query()
+            ->update(self::name('#__extensions'))
+            ->set(self::name('custom_data') . ' = :data')
+            ->where([self::name('element') . ' = ' . $db->quote('yootheme'), self::name('folder') . ' = ' . $db->quote('system')])
             ->bind(':data', $json);
         $db->setQuery($query)->execute();
     }
@@ -51,11 +86,11 @@ final class Db
         }
 
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('id'))
-            ->from($db->quoteName('#__template_styles'))
-            ->where([$db->quoteName('template') . ' = ' . $db->quote('yootheme'), $db->quoteName('client_id') . ' = 0'])
-            ->order([$db->quoteName('home') . ' DESC', $db->quoteName('id') . ' ASC'])
+        $query = self::query()
+            ->select(self::name('id'))
+            ->from(self::name('#__template_styles'))
+            ->where([self::name('template') . ' = ' . $db->quote('yootheme'), self::name('client_id') . ' = 0'])
+            ->order([self::name('home') . ' DESC', self::name('id') . ' ASC'])
             ->setLimit(1);
 
         return Typed::int($db->setQuery($query)->loadResult());
@@ -76,10 +111,10 @@ final class Db
         $json = json_encode($params, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         $db = self::db();
-        $query = $db->createQuery()
-            ->update($db->quoteName('#__template_styles'))
-            ->set($db->quoteName('params') . ' = :params')
-            ->where($db->quoteName('id') . ' = :id')
+        $query = self::query()
+            ->update(self::name('#__template_styles'))
+            ->set(self::name('params') . ' = :params')
+            ->where(self::name('id') . ' = :id')
             ->bind(':params', $json)
             ->bind(':id', $styleId, ParameterType::INTEGER);
         $db->setQuery($query)->execute();
@@ -88,10 +123,10 @@ final class Db
     public static function articleFulltext(int $id): ?string
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('fulltext'))
-            ->from($db->quoteName('#__content'))
-            ->where($db->quoteName('id') . ' = :id')
+        $query = self::query()
+            ->select(self::name('fulltext'))
+            ->from(self::name('#__content'))
+            ->where(self::name('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
         $value = $db->setQuery($query)->loadResult();
 
@@ -101,10 +136,10 @@ final class Db
     public static function articleTitle(int $id): string
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('title'))
-            ->from($db->quoteName('#__content'))
-            ->where($db->quoteName('id') . ' = :id')
+        $query = self::query()
+            ->select(self::name('title'))
+            ->from(self::name('#__content'))
+            ->where(self::name('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
 
         return Typed::string($db->setQuery($query)->loadResult());
@@ -114,10 +149,10 @@ final class Db
     public static function articleAuthor(int $id): ?int
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('created_by'))
-            ->from($db->quoteName('#__content'))
-            ->where($db->quoteName('id') . ' = :id')
+        $query = self::query()
+            ->select(self::name('created_by'))
+            ->from(self::name('#__content'))
+            ->where(self::name('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
 
         $author = $db->setQuery($query)->loadResult();
@@ -129,10 +164,10 @@ final class Db
     public static function pluginParams(): array
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('params'))
-            ->from($db->quoteName('#__extensions'))
-            ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
+        $query = self::query()
+            ->select(self::name('params'))
+            ->from(self::name('#__extensions'))
+            ->where([self::name('element') . ' = ' . $db->quote('layoutsync'), self::name('folder') . ' = ' . $db->quote('system'), self::name('type') . ' = ' . $db->quote('plugin')]);
         $params = json_decode(Typed::string($db->setQuery($query)->loadResult()), true);
 
         return is_array($params) ? $params : [];
@@ -143,10 +178,10 @@ final class Db
     {
         $db = self::db();
         $json = json_encode($params, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        $query = $db->createQuery()
-            ->update($db->quoteName('#__extensions'))
-            ->set($db->quoteName('params') . ' = :params')
-            ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')])
+        $query = self::query()
+            ->update(self::name('#__extensions'))
+            ->set(self::name('params') . ' = :params')
+            ->where([self::name('element') . ' = ' . $db->quote('layoutsync'), self::name('folder') . ' = ' . $db->quote('system'), self::name('type') . ' = ' . $db->quote('plugin')])
             ->bind(':params', $json);
         $db->setQuery($query)->execute();
     }
@@ -154,10 +189,10 @@ final class Db
     public static function state(string $name): mixed
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('value'))
-            ->from($db->quoteName('#__layoutsync_state'))
-            ->where($db->quoteName('name') . ' = :name')
+        $query = self::query()
+            ->select(self::name('value'))
+            ->from(self::name('#__layoutsync_state'))
+            ->where(self::name('name') . ' = :name')
             ->bind(':name', $name);
         $raw = $db->setQuery($query)->loadResult();
 
@@ -168,13 +203,13 @@ final class Db
     public static function states(string $prefix): array
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName(['name', 'value']))
-            ->from($db->quoteName('#__layoutsync_state'));
+        $query = self::query()
+            ->select([self::name('name'), self::name('value')])
+            ->from(self::name('#__layoutsync_state'));
         $states = [];
-        foreach ($db->setQuery($query)->loadAssocList() as $row) {
-            if (str_starts_with(Typed::string($row['name']), $prefix)) {
-                $states[Typed::string($row['name'])] = json_decode(Typed::string($row['value']), true);
+        foreach (self::rows($query) as $row) {
+            if (str_starts_with(Typed::string($row['name'] ?? ''), $prefix)) {
+                $states[Typed::string($row['name'] ?? '')] = json_decode(Typed::string($row['value'] ?? ''), true);
             }
         }
 
@@ -187,17 +222,17 @@ final class Db
         $json = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         // REPLACE keeps it one statement; name is the primary key.
         $db->setQuery(
-            'REPLACE INTO ' . $db->quoteName('#__layoutsync_state') . ' (' . $db->quoteName('name') . ', ' . $db->quoteName('value') . ') VALUES (' . $db->quote($name) . ', ' . $db->quote($json) . ')',
+            'REPLACE INTO ' . self::name('#__layoutsync_state') . ' (' . self::name('name') . ', ' . self::name('value') . ') VALUES (' . $db->quote($name) . ', ' . $db->quote($json) . ')',
         )->execute();
     }
 
     private static function styleParams(int $styleId): string
     {
         $db = self::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('params'))
-            ->from($db->quoteName('#__template_styles'))
-            ->where($db->quoteName('id') . ' = :id')
+        $query = self::query()
+            ->select(self::name('params'))
+            ->from(self::name('#__template_styles'))
+            ->where(self::name('id') . ' = :id')
             ->bind(':id', $styleId, ParameterType::INTEGER);
 
         return Typed::string($db->setQuery($query)->loadResult());

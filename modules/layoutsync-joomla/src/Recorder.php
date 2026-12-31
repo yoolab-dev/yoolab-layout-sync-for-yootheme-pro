@@ -6,6 +6,7 @@ namespace LayoutSync\Joomla;
 
 use LayoutSync\Typed;
 use Joomla\CMS\Factory;
+use Joomla\Event\DispatcherInterface;
 use Joomla\Event\Priority;
 use LayoutSync\Change;
 use LayoutSync\History;
@@ -43,7 +44,11 @@ final class Recorder
     public function watchStorage(): void
     {
         app()->extend(Storage::class, function (Storage $storage): void {
-            Factory::getApplication()->getDispatcher()->addListener(
+            // The dispatcher Joomla gave its application, taken from where Joomla keeps it: the application promises
+            // getDispatcher() only through an interface that leaves with Joomla 7.
+            $dispatcher = Factory::getContainer()->get(DispatcherInterface::class);
+            $dispatcher instanceof DispatcherInterface || throw new \UnexpectedValueException('Joomla has no event dispatcher');
+            $dispatcher->addListener(
                 'onAfterRespond',
                 fn() => $this->onStorageWrite($storage),
                 Priority::HIGH,

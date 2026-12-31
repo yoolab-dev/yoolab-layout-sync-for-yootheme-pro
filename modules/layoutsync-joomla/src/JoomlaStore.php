@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LayoutSync\Joomla;
 
 use LayoutSync\Typed;
+use Joomla\Database\DatabaseQuery;
 use Joomla\Database\ParameterType;
 use LayoutSync\Event;
 use LayoutSync\Kind;
@@ -23,9 +24,11 @@ final class JoomlaStore implements Store
         $compressed = gzcompress($json, 6);
         $data = $compressed === false ? $json : $compressed;
         $size = strlen($json);
-        // The query builder has no INSERT IGNORE; values stay bound.
-        $query = $db->createQuery()
-            ->setQuery('INSERT IGNORE INTO ' . $db->quoteName(self::BLOBS) . ' (' . implode(', ', (array) $db->quoteName(['hash', 'data', 'size'])) . ') VALUES (:hash, :data, :size)')
+        // The query builder has no INSERT IGNORE; values stay bound. Joomla 5.4 promises setQuery() only on its query class.
+        $query = Db::query();
+        $query instanceof DatabaseQuery || throw new \UnexpectedValueException('Joomla gave a query that takes no SQL text');
+        $query
+            ->setQuery('INSERT IGNORE INTO ' . Db::name(self::BLOBS) . ' (' . implode(', ', array_map(Db::name(...), ['hash', 'data', 'size'])) . ') VALUES (:hash, :data, :size)')
             ->bind(':hash', $hash)
             ->bind(':data', $data, ParameterType::LARGE_OBJECT)
             ->bind(':size', $size, ParameterType::INTEGER);
@@ -35,10 +38,10 @@ final class JoomlaStore implements Store
     public function blob(string $hash): ?string
     {
         $db = Db::db();
-        $query = $db->createQuery()
-            ->select($db->quoteName('data'))
-            ->from($db->quoteName(self::BLOBS))
-            ->where($db->quoteName('hash') . ' = :hash')
+        $query = Db::query()
+            ->select(Db::name('data'))
+            ->from(Db::name(self::BLOBS))
+            ->where(Db::name('hash') . ' = :hash')
             ->bind(':hash', $hash);
         $data = $db->setQuery($query)->loadResult();
         if (!is_string($data)) {
@@ -76,56 +79,55 @@ final class JoomlaStore implements Store
     public function get(int $id): ?Event
     {
         $db = Db::db();
-        $query = $db->createQuery()
+        $query = Db::query()
             ->select('*')
-            ->from($db->quoteName(self::EVENTS))
-            ->where($db->quoteName('id') . ' = :id')
+            ->from(Db::name(self::EVENTS))
+            ->where(Db::name('id') . ' = :id')
             ->bind(':id', $id, ParameterType::INTEGER);
         $row = $db->setQuery($query)->loadAssoc();
 
-        return is_array($row) ? self::event($row) : null;
+        return is_array($row) ? self::event(Typed::map($row)) : null;
     }
 
     public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0, ?int $author = null, ?int $since = null, ?int $until = null): array
     {
         $db = Db::db();
-        $query = $db->createQuery()
+        $query = Db::query()
             ->select('*')
-            ->from($db->quoteName(self::EVENTS))
-            ->order($db->quoteName('id') . ' DESC')
+            ->from(Db::name(self::EVENTS))
+            ->order(Db::name('id') . ' DESC')
             ->setLimit(max(0, min($limit, self::MAX_ROWS)), max(0, $offset));
         if ($kind !== null) {
             $value = $kind->value;
-            $query->where($db->quoteName('kind') . ' = :kind')->bind(':kind', $value);
+            $query->where(Db::name('kind') . ' = :kind')->bind(':kind', $value);
         }
         if ($item !== null) {
-            $query->where($db->quoteName('item') . ' = :item')->bind(':item', $item);
+            $query->where(Db::name('item') . ' = :item')->bind(':item', $item);
         }
         if ($author !== null) {
-            $query->where($db->quoteName('author_id') . ' = :author')->bind(':author', $author, ParameterType::INTEGER);
+            $query->where(Db::name('author_id') . ' = :author')->bind(':author', $author, ParameterType::INTEGER);
         }
         if ($since !== null) {
-            $query->where($db->quoteName('created_at') . ' >= :since')->bind(':since', $since, ParameterType::INTEGER);
+            $query->where(Db::name('created_at') . ' >= :since')->bind(':since', $since, ParameterType::INTEGER);
         }
         if ($until !== null) {
-            $query->where($db->quoteName('created_at') . ' <= :until')->bind(':until', $until, ParameterType::INTEGER);
+            $query->where(Db::name('created_at') . ' <= :until')->bind(':until', $until, ParameterType::INTEGER);
         }
-        $rows = $db->setQuery($query)->loadAssocList();
 
-        return array_map(self::event(...), $rows);
+        return array_map(self::event(...), Db::rows($query));
     }
 
     public function items(): array
     {
         $db = Db::db();
-        $query = $db->createQuery()
-            ->select('DISTINCT ' . $db->quoteName('kind') . ', ' . $db->quoteName('item'))
-            ->from($db->quoteName(self::EVENTS));
+        $query = Db::query()
+            ->select('DISTINCT ' . Db::name('kind') . ', ' . Db::name('item'))
+            ->from(Db::name(self::EVENTS));
         $pairs = [];
-        foreach ($db->setQuery($query)->loadAssocList() as $row) {
-            $kind = Kind::tryFrom(Typed::string($row['kind']));
+        foreach (Db::rows($query) as $row) {
+            $kind = Kind::tryFrom(Typed::string($row['kind'] ?? ''));
             if ($kind !== null) {
-                $pairs[] = [$kind, Typed::string($row['item'])];
+                $pairs[] = [$kind, Typed::string($row['item'] ?? '')];
             }
         }
 
@@ -142,10 +144,10 @@ final class JoomlaStore implements Store
     public function forgetAuthor(int $author): int
     {
         $db = Db::db();
-        $query = $db->createQuery()
-            ->update($db->quoteName(self::EVENTS))
-            ->set($db->quoteName('author_id') . ' = 0')
-            ->where($db->quoteName('author_id') . ' = :author')
+        $query = Db::query()
+            ->update(Db::name(self::EVENTS))
+            ->set(Db::name('author_id') . ' = 0')
+            ->where(Db::name('author_id') . ' = :author')
             ->bind(':author', $author, ParameterType::INTEGER);
         $db->setQuery($query)->execute();
 
@@ -156,9 +158,9 @@ final class JoomlaStore implements Store
     {
         $db = Db::db();
         foreach (array_chunk(array_map('intval', $ids), 500) as $chunk) {
-            $query = $db->createQuery()
-                ->delete($db->quoteName(self::EVENTS))
-                ->whereIn($db->quoteName('id'), $chunk);
+            $query = Db::query()
+                ->delete(Db::name(self::EVENTS))
+                ->whereIn(Db::name('id'), $chunk);
             $db->setQuery($query)->execute();
         }
     }
@@ -166,8 +168,8 @@ final class JoomlaStore implements Store
     public function pruneBlobs(): int
     {
         $db = Db::db();
-        $blobs = $db->quoteName(self::BLOBS);
-        $events = $db->quoteName(self::EVENTS);
+        $blobs = Db::name(self::BLOBS);
+        $events = Db::name(self::EVENTS);
         $db->setQuery("DELETE b FROM {$blobs} b
             LEFT JOIN {$events} e1 ON e1.before_hash = b.hash
             LEFT JOIN {$events} e2 ON e2.after_hash = b.hash

@@ -1,0 +1,22 @@
+<?php
+// Signatures of the WP-CLI API this plugin calls, written by hand: php-stubs/wordpress-stubs has WordPress only.
+
+namespace {
+    const WP_CLI = true;
+
+    class WP_CLI
+    {
+        public static function add_command(string $name, object|callable|string $callable): bool {}
+        public static function line(string $message = ''): void {}
+        public static function success(string $message): void {}
+        public static function error(string $message): never {}
+    }
+}
+
+namespace WP_CLI\Utils {
+    /**
+     * @param list<array<string, mixed>> $items
+     * @param list<string> $fields
+     */
+    function format_items(string $format, array $items, array $fields): void {}
+}

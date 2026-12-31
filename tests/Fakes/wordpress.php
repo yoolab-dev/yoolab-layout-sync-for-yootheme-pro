@@ -10,9 +10,17 @@ if (!function_exists('get_option')) {
         public function __construct(public int $ID, public string $display_name) {}
     }
 
-    /** One WordPress site: its options, the accounts by e-mail address, the suggested policy texts. */
+    final class WP_Post
+    {
+        public function __construct(public string $post_content) {}
+    }
+
+    /** One WordPress site: its options, its posts, the accounts by e-mail address, the suggested policy texts. */
     final class FakeWordpress
     {
+        /** @var array<int, mixed> what get_post() answers, by id */
+        public static array $posts = [];
+
         /** @var array<string, mixed> */
         public static array $options = [];
 
@@ -49,14 +57,52 @@ if (!function_exists('get_option')) {
             return $text;
         }
 
+        /** Every query it was asked to run or to read from, in order. */
+        public array $queries = [];
+
+        /** What get_row() and get_results() answer. */
+        public mixed $rows = null;
+
+        /** Like WordPress: %i is a table's or a column's name, in backticks. Texts go in without quotes here. */
         public function prepare(string $query, mixed ...$args): string
         {
-            return vsprintf($query, $args);
+            return (string) preg_replace_callback('/%[isd]/', static function (array $m) use (&$args): string {
+                $value = array_shift($args);
+
+                return match ($m[0]) {
+                    '%i' => "`{$value}`",
+                    '%d' => (string) (int) $value,
+                    default => (string) $value,
+                };
+            }, $query);
         }
 
         public function get_var(string $query): ?string
         {
+            $this->queries[] = $query;
+
             return array_find($this->tables, static fn(string $table): bool => str_ends_with($query, " {$table}"));
+        }
+
+        public function query(string $query): int|bool
+        {
+            $this->queries[] = $query;
+
+            return !$this->fails;
+        }
+
+        public function get_row(string $query, string $output = 'OBJECT'): mixed
+        {
+            $this->queries[] = $query;
+
+            return $this->rows;
+        }
+
+        public function get_results(string $query, string $output = 'OBJECT'): mixed
+        {
+            $this->queries[] = $query;
+
+            return $this->rows;
         }
 
         /** @param array<string, mixed> $data */
@@ -66,6 +112,11 @@ if (!function_exists('get_option')) {
 
             return $this->fails ? false : ++$this->insert_id;
         }
+    }
+
+    function get_post(int $id): mixed
+    {
+        return FakeWordpress::$posts[$id] ?? null;
     }
 
     function delete_option(string $name): bool
