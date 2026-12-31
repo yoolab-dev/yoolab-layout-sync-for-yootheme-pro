@@ -208,6 +208,13 @@ VERSION=0.5.0 tests/e2e/upgrade.sh # over the last release, then an update offer
 CI (`.github/workflows/ci.yml`) runs the static checks, unit tests and the build; the e2e suites
 need YOOtheme Pro (commercial) and stay local. Actions are pinned by SHA.
 
+**Mutation testing.** `composer mutate` changes the core and the update notice one detail at a time (`>` becomes `>=`, a
+call is removed) and runs the unit tests against each of some 1050 changes. The score is the share the tests noticed: 90 %
+today, and a run below the minimum in `tests/mutation/settings` fails. When it falls, a change came without a test that
+would notice it going wrong; the run names each change that got through. How to read it, and which ones are known to
+stay: [`tests/mutation/README.md`](tests/mutation/README.md). It runs before every push of plugin code, and CI runs
+it in its own job.
+
 **Not covered yet:**
 - the 409 message shows the time in UTC, not in the site's timezone;
 - restoring a page writes the layout only, so page metadata is untouched;

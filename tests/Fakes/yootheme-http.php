@@ -37,3 +37,13 @@ if (!class_exists(Response::class)) {
         }
     }
 }
+
+if (!class_exists(Exception::class)) {
+    class Exception extends \RuntimeException
+    {
+        public function __construct(int $code, string $message = '')
+        {
+            parent::__construct($message, $code);
+        }
+    }
+}

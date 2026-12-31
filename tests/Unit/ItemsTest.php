@@ -59,3 +59,9 @@ it('extracts the builder layout from a page body', function () {
         ->and(PageLayout::extract('<!-- {"type":"other"} -->'))->toBeNull()
         ->and(PageLayout::extract('<!-- {broken -->'))->toBeNull();
 });
+
+it('names an item without a name, or with an empty one, by its id', function () {
+    $changes = Items::storage(['library' => []], ['library' => ['a' => ['name' => ''], 'b' => ['type' => 'layout'], 'c' => ['name' => 'Hero'], 7 => ['name' => 5]]]);
+
+    expect(array_map(fn($c) => [$c->item, $c->name], $changes))->toBe([['a', 'a'], ['b', 'b'], ['c', 'Hero'], ['7', '7']]);
+});
