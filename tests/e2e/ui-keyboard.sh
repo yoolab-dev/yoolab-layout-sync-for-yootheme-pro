@@ -70,6 +70,8 @@ echo "== login and fixture ($PLATFORM)"
 browser_open "$S"
 sign_in "$S" admin "$PASS"
 open_customizer "$S"
+# A runner that quietly falls back to Chrome would record a test that never ran.
+check "the browser is $BROWSER" "$(js '() => /Firefox\//.test(navigator.userAgent) ? "firefox" : /Chrome\//.test(navigator.userAgent) ? "chrome" : "webkit"')" "$BROWSER"
 # A library item whose two versions differ in thirty values: the preview of a restore is longer than its box.
 js "(async () => {
   const library = () => yootheme.http('builder/library');

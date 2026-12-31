@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Joomla 6.0 and 6.1 are no longer offered an update that would not install.** The installer asks for the latest patch of
+  the site's own Joomla line, 5.4.12 on Joomla 5 and 6.2.2 on Joomla 6, and says which version the site runs and which one
+  it needs; that is as before. But the update file named every Joomla 6, so a site on 6.0 or 6.1 was shown an update and
+  then refused. It now names Joomla 5.4 and Joomla 6.2 or newer only. Such a site keeps the plugin it has and gets no
+  more updates, security fixes included, until it updates Joomla.
+- The code is now checked against WordPress's and Joomla's own code, on both Joomla lines, and for functions they have
+  deprecated; it was checked against signatures written by hand. Where a CMS promises less than those signatures did, the
+  code now checks what it gets. Nothing changes on your site.
+- Development: the unit tests are now tested themselves. `composer mutate` puts some 1050 small faults into the core and the
+  update notice, one at a time, and fails when the tests notice fewer than 90 % of them. Nothing changes on your site.
+- Development: a deprecation or a notice now fails the unit tests on every PHP. The test lab has two more sites, a
+  WordPress on PHP 8.6 and a Joomla on PHP 8.5, where every suite fails when PHP reports anything about the plugin. The
+  upgrade test proves on real sites that a site one patch below the minimum is refused. The lab's images get their updates
+  like every other dependency. Nothing changes on your site.
+
 ### Fixed
 
 - **Closing the restore dialog no longer fills the browser's console with errors.** Every time the dialog closed (Cancel, the

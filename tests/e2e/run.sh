@@ -6,7 +6,7 @@
 #
 # Usage: tests/e2e/run.sh [wordpress|joomla|joomla54|wordpress-php86|joomla-php85|all]
 #   (default: all, at the same time; the output comes site by site)
-#   BROWSER, PLAYWRIGHT_CLI: another browser, see suite.sh. SUITES="ui-panel rights": only those.
+#   BROWSER=firefox|webkit with PLAYWRIGHT_CLI=<a program that drives it>, see suite.sh. SUITES="ui-panel rights": only those.
 #   The wp-cli suite needs no browser: it runs with Chrome only. faults.py and upgrade.sh run on their own.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,6 +27,10 @@ install_plugin() { # <site>
     switch "$1" on
 }
 
+if [[ "${BROWSER:-chrome}" != chrome && -z "${PLAYWRIGHT_CLI:-}" ]]; then
+    echo "e2e: BROWSER=$BROWSER needs PLAYWRIGHT_CLI, or this would test Chrome again" >&2
+    exit 2
+fi
 if wanted ui-keyboard && [[ ! -f "$root/node_modules/axe-core/axe.min.js" ]]; then
     echo "e2e: axe-core is missing, run: npm ci" >&2
     exit 2

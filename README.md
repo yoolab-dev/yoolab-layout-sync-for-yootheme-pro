@@ -185,28 +185,50 @@ modules/layoutsync-joomla/     Db, JoomlaStore, JoomlaTarget, JoomlaPlatform, Re
 build/wordpress/               plugin entry file, uninstall
 build/joomla/                  manifest, service provider, plugin class, install script, SQL
 bin/build.sh, bin/audit        packages; release audit of a YOOtheme version
-tests/Unit/                    Pest (core only)
+tests/Unit/, tests/js/         Pest (the core, the installer's minimums, the update notice); node --test (panel, clipboard)
+tests/mutation/                mutation run of the unit tests: settings, how to read it
 tests/e2e/                     its own lab, browser and console suites, fault and upgrade tests
 ```
 
 ## Checks (all local; the e2e suites need Docker and YOOtheme Pro)
 
 ```
-composer check                     # Pint, PHPStan level 10, Pest, node --test
+composer install && npm ci         # npm: axe-core for the keyboard suite, nothing of it is shipped
+composer check                     # Pint, PHPStan level 10 (twice: Joomla 6, Joomla 5.4), Pest, node --test
+composer mutate                    # do the unit tests notice a wrong core? Under a minute, see below
 bin/audit yootheme_wp_5.0.60.zip   # does this YOOtheme still have what Layout Sync relies on?
 bin/build.sh all 0.5.0             # dist/: both zips, their update files and SBOMs, SHA256SUMS; attach all of it to
                                    # every release; reproducible: same commit, same bytes
-act -j check                       # the GitHub CI job, locally (static checks, unit tests, build)
+act -j check                       # a GitHub CI job, locally; the others: newest-php, mutation
 pre-commit run --all-files         # gitleaks
-tests/e2e/lab/setup.sh             # once: WordPress, Joomla 6 and Joomla 5.4 with YOOtheme Pro
-tests/e2e/run.sh                   # every suite on the three sites at once; SUITES="ui-panel rights": only those
-BROWSER=firefox tests/e2e/run.sh   # default Chrome
-python3 tests/e2e/faults.py all    # the plugin broken in every way: saves still go through (or one site: wordpress, joomla, joomla54)
-VERSION=0.5.0 tests/e2e/upgrade.sh # over the last release, then an update offered and installed by the CMS
+tests/e2e/lab/setup.sh             # once: five sites with YOOtheme Pro, see below
+tests/e2e/run.sh                   # every suite on the five sites at once; SUITES="ui-panel rights": only those
+BROWSER=firefox PLAYWRIGHT_CLI=… tests/e2e/run.sh   # default Chrome; see "Three browsers"
+python3 tests/e2e/faults.py all    # the plugin broken in every way: saves still go through (or one site, by its name)
+tests/e2e/upgrade.sh               # over the last release (FROM=0.5.0), then an update offered and installed by the CMS;
+                                   # a site one patch below the minimum is refused. Sites: wordpress, joomla, joomla54
 ```
 
-CI (`.github/workflows/ci.yml`) runs the static checks, unit tests and the build; the e2e suites
-need YOOtheme Pro (commercial) and stay local. Actions are pinned by SHA.
+- **What the analysis reads.** PHPStan checks the code against WordPress's and Joomla's own code and reports what they
+  have deprecated; only YOOtheme (commercial) and Joomla's components are described by hand in `stubs/`.
+  `composer analyse` first runs `bin/joomla-source.sh`, which downloads Joomla's official packages once, refused unless
+  they match the checksums in that script, and keeps `libraries/` of each line under `vendor/`. A new Joomla patch:
+  change the version and the checksum at its top.
+- **Unit tests.** A deprecation, a notice or a warning fails them, on every PHP. CI runs them on PHP 8.4 and, in the
+  job `newest-php`, on the newest PHP.
+- **The lab.** `wordpress` and `joomla` (6.2) and `joomla54` (5.4) run PHP 8.4, the plugin's minimum; `wordpress-php86`
+  and `joomla-php85` run the newest PHP that each CMS has an image for, set to report everything. Every suite runs on
+  all five and fails when PHP logs anything that names the plugin: on the last two that includes deprecations and notices.
+- **Keyboard and screen reader.** The plugin shows nothing to visitors; its panel and its restore dialog in the customizer
+  are what a person meets. `tests/e2e/ui-keyboard.sh` runs axe-core on those two and walks the dialog with the keyboard:
+  focus inside when it opens, Tab and Shift+Tab stay inside, Escape closes it unless a restore runs, the focus returns
+  to the button that opened it. It does not judge YOOtheme's builder around them, nor its colours (the plugin sets none):
+  what axe-core says about those is printed as a note.
+- **Three browsers.** `BROWSER=firefox` and `BROWSER=webkit` need `PLAYWRIGHT_CLI` set to a program that drives that
+  browser with playwright-cli's commands.
+
+CI (`.github/workflows/ci.yml`) runs the static checks, unit tests and the build, the unit tests on the newest PHP, and
+the mutation tests; the e2e suites need YOOtheme Pro (commercial) and stay local. Actions are pinned by SHA.
 
 **Mutation testing.** `composer mutate` changes the core and the update notice one detail at a time (`>` becomes `>=`, a
 call is removed) and runs the unit tests against each of some 1050 changes. The score is the share the tests noticed: 90 %
