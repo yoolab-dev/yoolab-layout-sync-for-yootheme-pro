@@ -2,7 +2,7 @@
 # Every suite on Layout Sync's own lab (tests/e2e/lab: WordPress, Joomla 6 and Joomla 5.4 with YOOtheme Pro, and a
 # WordPress and a Joomla 6 on the newest PHP). Start it once with tests/e2e/lab/setup.sh. Builds the plugin and installs
 # it first. PHP must report nothing about the plugin meanwhile; on the two sites with the newest PHP that includes
-# deprecations and notices.
+# deprecations and notices. The ui-keyboard suite needs axe-core: npm ci.
 #
 # Usage: tests/e2e/run.sh [wordpress|joomla|joomla54|wordpress-php86|joomla-php85|all]
 #   (default: all, at the same time; the output comes site by site)
@@ -27,6 +27,10 @@ install_plugin() { # <site>
     switch "$1" on
 }
 
+if wanted ui-keyboard && [[ ! -f "$root/node_modules/axe-core/axe.min.js" ]]; then
+    echo "e2e: axe-core is missing, run: npm ci" >&2
+    exit 2
+fi
 [[ -n "${BUILT:-}" ]] || "$root/bin/build.sh" all 0.0.0-dev >/dev/null # the sites share dist/
 if [[ "$target" == all ]]; then
     # shellcheck disable=SC2086 # one word per site
@@ -55,6 +59,7 @@ else
 fi
 suite "$target" ui-conflict
 suite "$target" ui-panel
+suite "$target" ui-keyboard
 suite "$target" rights
 [[ "$target" == wordpress* || -n "${BUILT:-}" ]] || suite "$target" ui-clipboard
 silent "$target" "in the suites" "$since" || status=1

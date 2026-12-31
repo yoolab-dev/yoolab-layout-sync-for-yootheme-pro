@@ -1,0 +1,9 @@
+{
+  "name": "layoutsync-dev",
+  "private": true,
+  "description": "Dev-only tooling for Yoolab Layout Sync for YOOtheme Pro (not shipped in the plugin).",
+  "license": "MIT",
+  "devDependencies": {
+    "axe-core": "4.14.1"
+  }
+}

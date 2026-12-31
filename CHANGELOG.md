@@ -12,6 +12,13 @@ All notable changes to this project are documented here. The format follows
   Escape key, or after a restore) it was hidden dozens of times in Chrome and hundreds of times in Firefox, each with a script
   error. In Firefox the dialog sometimes stayed on the screen, and in every browser the customizer kept the mark of an open
   dialog until you reloaded it. The dialog now closes once and is gone.
+- **The restore dialog works with the keyboard.** When it closes, the focus is back on the button that opened it; it used
+  to be lost, and you had to find your place in the list again. Tab and Shift+Tab stay in the dialog: Shift+Tab used to
+  move into the preview of the site, and from there the Escape key no longer closed the dialog. While a restore runs, and
+  after one that fails, the keyboard stays in the dialog too. A long list of changes can be scrolled with the arrow keys
+  in every browser; Safari used to skip it.
+- **Screen readers say what they are on.** The restore dialog is announced by its title, and the two number fields of
+  the settings by their labels. Before, none of them had a name.
 
 ## [0.5.0] - 2026-12-30
 

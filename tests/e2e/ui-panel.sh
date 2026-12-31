@@ -15,10 +15,6 @@ ITEM=lse2e-panel
 pw() { step "$S" "$@"; }
 js() { eval_in "$S" "$1"; }
 
-# History as CSV (id,when,kind,item,name,action,author,label), newest first.
-history() {
-  if [[ "$PLATFORM" == joomla ]]; then joomla layoutsync:list --item="$1" --limit="${2:-10}" --format=csv; else wp layoutsync list --item="$1" --limit="${2:-10}" --format=csv; fi
-}
 lib_name() {
   if [[ "$PLATFORM" == joomla ]]; then
     db "SELECT JSON_EXTRACT(custom_data, '\$.library.\"$ITEM\".name') FROM #__extensions WHERE element = 'yootheme' AND folder = 'system'"
@@ -54,16 +50,6 @@ page_save() {
 }
 # shellcheck disable=SC2329  # invoked by cleanup
 lib() { js "yootheme.http('builder/library')$1.res(r => String(r.status)).catch(e => 'ERR ' + e.status)"; }
-# The list has its answer from the server: no spinner in the panel.
-LISTED='(() => { const panel = document.querySelector("[data-settings-toggle]")?.parentElement; return !!panel && !panel.querySelector(":scope > [uk-spinner]"); })()'
-open_panel() {
-  open_customizer "$S"
-  code "$S" "
-    for (const name of ['Settings', 'History']) await page.getByRole('link', {name, exact: true}).first().click({timeout: 15000});
-    await page.waitForFunction($(quote "$LISTED"), null, {timeout: 15000});" >/dev/null || echo "  ! the History panel did not open"
-}
-choose_kind() { echo "(() => { const s = document.querySelector('[data-filter=kind]'); s.value = '$1'; s.dispatchEvent(new Event('change')); })()"; }
-row() { echo "[...document.querySelectorAll('[data-event]')].find(r => r.dataset.event === '$1')"; }
 
 # shellcheck disable=SC2329  # invoked by the EXIT trap
 cleanup() {

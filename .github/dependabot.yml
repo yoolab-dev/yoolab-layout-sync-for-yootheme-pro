@@ -8,6 +8,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # axe-core, for the keyboard and screen reader suite (tests/e2e/ui-keyboard.sh).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
   # Images of the local test labs (pinned by digest), all in one PR.
   - package-ecosystem: docker-compose
     directories:

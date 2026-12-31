@@ -96,3 +96,19 @@ open_customizer() { # <session>
   step "$1" goto "$CUSTOMIZER"
   [[ "$(after "$1" 1 'typeof window.yootheme?.http === "function" && document.readyState === "complete"' 'typeof window.yootheme.http' 30)" == function ]] || { echo "FAIL $1: the customizer did not open"; exit 1; }
 }
+
+# --- The History panel (Settings > History), for the suites that work in it. S is the suite's session.
+# History as CSV (id,when,kind,item,name,action,author,label), newest first.
+history() {
+  if [[ "$PLATFORM" == joomla ]]; then joomla layoutsync:list --item="$1" --limit="${2:-10}" --format=csv; else wp layoutsync list --item="$1" --limit="${2:-10}" --format=csv; fi
+}
+# The list has its answer from the server: no spinner in the panel.
+LISTED='(() => { const panel = document.querySelector("[data-settings-toggle]")?.parentElement; return !!panel && !panel.querySelector(":scope > [uk-spinner]"); })()'
+open_panel() {
+  open_customizer "$S"
+  code "$S" "
+    for (const name of ['Settings', 'History']) await page.getByRole('link', {name, exact: true}).first().click({timeout: 15000});
+    await page.waitForFunction($(quote "$LISTED"), null, {timeout: 15000});" >/dev/null || echo "  ! the History panel did not open"
+}
+choose_kind() { echo "(() => { const s = document.querySelector('[data-filter=kind]'); s.value = '$1'; s.dispatchEvent(new Event('change')); })()"; }
+row() { echo "[...document.querySelectorAll('[data-event]')].find(r => r.dataset.event === '$1')"; }
