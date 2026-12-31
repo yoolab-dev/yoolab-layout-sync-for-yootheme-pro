@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # JS/PHP code in single quotes is intentional
 # Cross-site clipboard in the real builders: copy on WordPress, paste on WordPress and on Joomla,
-# in one browser (its clipboard carries the data between the sites). Argument or TARGET: joomla (default) or joomla54;
-# both can run at once, each has a clipboard and a WordPress page of its own.
+# in one browser (its clipboard carries the data between the sites). Argument or TARGET: joomla (default), joomla54 or
+# joomla-php85; all can run at once, each has a clipboard and a WordPress page of its own.
 # Nothing is saved: builder changes stay unsaved and are discarded on navigation.
 # Fixtures: WP page `lse2e-clip-<target>`, Joomla article `lse2e-page`; both removed at the end.
 set -euo pipefail
 
-export TARGET="${1:-${TARGET:-joomla}}" # the site pasted on; copied on the lab's WordPress
+export TARGET="${1:-${TARGET:-joomla}}" # the site pasted on; copied on the lab's WordPress, for joomla-php85 on the one with the newest PHP
 # shellcheck source=tests/e2e/suite.sh
 source "$(dirname "${BASH_SOURCE[0]}")/suite.sh"
 S="lse2e-clip-$TARGET-$BROWSER"
 ENVS=(-e "LS_PAGE=lse2e-clip-$TARGET") # for every wp
-WP="${base[wordpress]}"
+WP="${base[$WORDPRESS]}"
 JM="$SITE"
 IMG=wp-content/themes/yootheme/assets/images/element-image-placeholder.png
 
@@ -83,7 +83,7 @@ browser_open "$S"
 sign_in "$S" admin "$PASS"
 # WordPress keeps all sessions of a user in one row: two sign-ins at the same moment overwrite each other, and one
 # browser is signed out again. The run for the other site signs in as the same user.
-exec {lock}>"$root/.playwright/wordpress-sign-in.lock"
+exec {lock}>"$root/.playwright/$WORDPRESS-sign-in.lock"
 flock "$lock"
 sign_in_at "$S" "$WP/wp-login.php" '#user_login' admin '#user_pass' "$PASS" '#wp-submit'
 exec {lock}>&-

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # JS/PHP code in single quotes is intentional
 # What a restore may not do, tried in the real customizer by a user who is not the site's administrator
-# (TARGET=wordpress, default, joomla or joomla54):
+# (TARGET: wordpress, the default, or any other site of the lab):
 #   - Yoolab White Label running: its client may not restore a setting kept for the agency (`webp`), may
 #     restore any other, and the agency may restore both;
 #   - that user may not change Layout Sync's settings (they decide how long the history is kept);
@@ -29,9 +29,9 @@ flock "$lock" # two sites may want the same file
 exec {lock}>&-
 white_label() { # <on|off>
   if [[ "$PLATFORM" == wordpress && "$1" == on ]]; then
-    compose cp "$package" wordpress:/var/www/html/white-label.zip >/dev/null 2>&1
+    compose cp "$package" "$TARGET:/var/www/html/white-label.zip" >/dev/null 2>&1
     wp plugin install /var/www/html/white-label.zip --force --activate >/dev/null
-    compose exec -T wordpress rm -f white-label.zip
+    compose exec -T "$TARGET" rm -f white-label.zip
   elif [[ "$PLATFORM" == wordpress ]]; then wp plugin uninstall yoolab-white-label-for-yootheme-pro --deactivate >/dev/null
   elif [[ "$1" == on ]]; then
     compose cp "$package" "$TARGET:/var/www/html/tmp/white-label.zip" >/dev/null 2>&1

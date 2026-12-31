@@ -3,7 +3,7 @@
 halfway does; some of its functions throw; its tables are gone. Every time: visitors get the page, and the theme settings, a
 library item and a page can be saved. Only the history may miss an entry. All of it is undone again, also when the script stops.
 
-Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|all>   (all: at the same time)
+Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|wordpress-php86|joomla-php85|all>   (all: the five at the same time)
   Installs dist/'s zip of VERSION (default 0.0.0-dev) first.
 """
 
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 if sys.argv[1:2] == ["all"]:
-    sites = [subprocess.Popen([sys.executable, __file__, target, *sys.argv[2:]]) for target in ("wordpress", "joomla", "joomla54")]
+    sites = [subprocess.Popen([sys.executable, __file__, target, *sys.argv[2:]]) for target in ("wordpress", "joomla", "joomla54", "wordpress-php86", "joomla-php85")]
     signal.signal(signal.SIGTERM, lambda *_: [one.terminate() for one in sites])
     sys.exit(max(abs(one.wait()) for one in sites))
 

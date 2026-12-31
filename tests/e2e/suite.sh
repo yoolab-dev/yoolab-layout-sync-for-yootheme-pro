@@ -1,11 +1,14 @@
 # shellcheck shell=bash disable=SC2034,SC2016
-# Shared by the suites run.sh starts: one site of the lab (TARGET: wordpress, joomla or joomla54), one browser.
+# Shared by the suites run.sh starts: one site of the lab (TARGET: one of lib.sh's five), one browser.
 # Browser steps go through `run-code`, the one command that playwright-cli and its Firefox/WebKit stand-in both have
 # (PLAYWRIGHT_CLI: another program with the same commands).
 # shellcheck source=tests/e2e/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 TARGET="${TARGET:-wordpress}"
-PLATFORM="$([[ "$TARGET" == wordpress ]] && echo wordpress || echo joomla)"
+PLATFORM="$([[ "$TARGET" == wordpress* ]] && echo wordpress || echo joomla)"
+# The WordPress site `wp` talks to: the site under test, or the one a Joomla site's clipboard suite copies on (the one on the same kind of PHP).
+WORDPRESS="$TARGET"
+[[ "$PLATFORM" == wordpress ]] || WORDPRESS="$([[ "$TARGET" == joomla-php85 ]] && echo wordpress-php86 || echo wordpress)"
 BROWSER="${BROWSER:-chrome}"
 PASS=yootheme-local-123
 HERE="$here"
@@ -14,7 +17,7 @@ CLI="${PLAYWRIGHT_CLI:-$HOME/.claude/node_modules/.bin/playwright-cli}"
 ENVS=() # for wp: -e "NAME=value"
 fail=0
 
-wp() { compose exec -T "${ENVS[@]}" wp-cli wp --user=admin "$@" 2>/dev/null; }
+wp() { compose exec -T "${ENVS[@]}" "wp-cli${WORDPRESS#wordpress}" wp --user=admin "$@" 2>/dev/null; }
 joomla() { compose exec -T -u www-data "$TARGET" php cli/joomla.php "$@" 2>&1; }
 db() { sql "$TARGET" "$1"; }
 php_file() { compose exec -T "$TARGET" php "$@"; } # a script inside the container
