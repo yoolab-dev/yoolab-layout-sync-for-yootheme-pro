@@ -44,8 +44,28 @@ quote() { jq -Rsr 'rtrimstr("\n") | @json' <<<"$1"; }
 code() { # <session> <body of an async function with page>: prints the result as JSON
   (cd "$root" && timeout 90 "$CLI" -s="$1" --raw run-code "async page => { $2 }" 2>/dev/null)
 }
-browser_open() { (cd "$root" && "$CLI" -s="$1" open about:blank >/dev/null 2>&1) || true; }
-browser_close() { (cd "$root" && "$CLI" -s="$1" close >/dev/null 2>&1) || true; }
+# Chrome gives up every request that still waits for a connection (net::ERR_NETWORK_CHANGED) when a network address appears
+# or disappears on this machine, and one does whenever any Docker container starts or stops. A suite that lost a request
+# to the lab this way proves nothing, pass or fail: that run is void. Each session counts such requests from its start and
+# says so when it is closed ("VOID …"); run.sh then repeats the suite. No other failure is repeated. Firefox and WebKit
+# do not do this.
+browser_open() {
+  (cd "$root" && "$CLI" -s="$1" open about:blank >/dev/null 2>&1) || true
+  [[ "$BROWSER" != chrome ]] || code "$1" "
+    const context = page.context();
+    context.layoutSyncDropped = [];
+    context.on('requestfailed', request => {
+      if (request.failure()?.errorText === 'net::ERR_NETWORK_CHANGED' && request.url().startsWith('http://localhost:')) context.layoutSyncDropped.push(request.url());
+    });" >/dev/null || true
+}
+browser_close() {
+  local dropped
+  if [[ "$BROWSER" == chrome ]]; then
+    dropped="$(code "$1" "return page.context().layoutSyncDropped ?? [];" | jq -r 'if length > 0 then "\(length) requests, the first \(.[0])" else empty end' 2>/dev/null || true)"
+    [[ -z "$dropped" ]] || echo "VOID $1: Chrome dropped $dropped"
+  fi
+  (cd "$root" && "$CLI" -s="$1" close >/dev/null 2>&1) || true
+}
 step() { # <session> <goto|fill|click|check|press|hover> <address, selector or key> [text]
   local what
   what="$(quote "$3")"

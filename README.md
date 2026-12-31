@@ -224,6 +224,10 @@ tests/e2e/upgrade.sh               # over the last release (FROM=0.5.0), then an
   focus inside when it opens, Tab and Shift+Tab stay inside, Escape closes it unless a restore runs, the focus returns
   to the button that opened it. It does not judge YOOtheme's builder around them, nor its colours (the plugin sets none):
   what axe-core says about those is printed as a note.
+- **A void run.** Chrome gives up the requests that still wait for a connection when a network address appears or
+  disappears on the machine, and one does whenever a Docker container starts or stops. A suite that lost a request to the
+  lab this way proves nothing: `run.sh` shows its lines marked `void|` and runs it again, three times at most. No
+  other failure is repeated.
 - **Three browsers.** `BROWSER=firefox` and `BROWSER=webkit` need `PLAYWRIGHT_CLI` set to a program that drives that
   browser with playwright-cli's commands.
 

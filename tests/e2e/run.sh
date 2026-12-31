@@ -8,6 +8,7 @@
 #   (default: all, at the same time; the output comes site by site)
 #   BROWSER=firefox|webkit with PLAYWRIGHT_CLI=<a program that drives it>, see suite.sh. SUITES="ui-panel rights": only those.
 #   The wp-cli suite needs no browser: it runs with Chrome only. faults.py and upgrade.sh run on their own.
+#   A suite in which Chrome dropped requests (a container started or stopped on this machine) is void and runs again.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 target="${1:-all}"
@@ -18,15 +19,35 @@ source "$here/lib.sh"
 status=0
 wanted() { [[ -z "${SUITES:-}" || " $SUITES " == *" $1 "* ]]; }
 suite() { # <site> <suite>
+    # A run in which Chrome dropped requests to the lab is void (suite.sh, browser_open): it is repeated, three times at
+    # most, and its lines are shown marked, so that they are not read as results. No other failure is repeated.
     wanted "$2" || return 0
-    echo "##### $1: $2"
-    TARGET="$1" "$here/$2.sh" || { status=1; echo "FAIL $1: $2"; }
+    local try out code
+    out="$(mktemp)"
+    for try in 1 2 3; do
+        echo "##### $1: $2"
+        code=0
+        TARGET="$1" "$here/$2.sh" >"$out" 2>&1 || code=$?
+        if ! grep -q '^VOID ' "$out"; then
+            cat "$out"
+            break
+        fi
+        sed 's/^/void| /' "$out"
+        code=75
+        echo "$1: $2 was void, $([[ $try == 3 ]] && echo "three times: too many containers start and stop on this machine" || echo "it runs again")"
+    done
+    rm -f "$out"
+    [[ $code == 0 ]] || { status=1; echo "FAIL $1: $2"; }
 }
 install_plugin() { # <site>
     install_zip "$1" "$root/dist/$slug-$([[ $1 == wordpress* ]] && echo wordpress || echo joomla)-0.0.0-dev.zip"
     switch "$1" on
 }
 
+if [[ -n "${ONLY:-}" ]]; then # one suite on a site that has the plugin already: the clipboard stage below
+    suite "$target" "$ONLY"
+    exit "$status"
+fi
 if [[ "${BROWSER:-chrome}" != chrome && -z "${PLAYWRIGHT_CLI:-}" ]]; then
     echo "e2e: BROWSER=$BROWSER needs PLAYWRIGHT_CLI, or this would test Chrome again" >&2
     exit 2
@@ -44,7 +65,7 @@ if [[ "$target" == all ]]; then
         echo "##### joomla, joomla54, joomla-php85: ui-clipboard"
         declare -A marks=()
         for site in $all_sites; do marks[$site]="$(log_mark "$site")"; done
-        side_by_side "$here/ui-clipboard.sh" joomla joomla54 joomla-php85 || { status=1; echo "FAIL ui-clipboard"; }
+        ONLY=ui-clipboard side_by_side "${BASH_SOURCE[0]}" joomla joomla54 joomla-php85 || { status=1; echo "FAIL ui-clipboard"; }
         for site in $all_sites; do silent "$site" "copying and pasting" "${marks[$site]}" || status=1; done
     fi
     exit "$status"
