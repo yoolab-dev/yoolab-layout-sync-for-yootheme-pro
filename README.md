@@ -4,6 +4,8 @@ Version history, restore and a concurrent-save guard for YOOtheme Pro: theme set
 library items and page layouts. Open source (MIT). Not affiliated with or endorsed by YOOtheme GmbH; "YOOtheme" is a trademark of
 its owners.
 
+**Website:** [yoolab.dev/plugins/layout-sync](https://yoolab.dev/plugins/layout-sync/) · **Guide:** [yoolab.dev/docs/layout-sync](https://yoolab.dev/docs/layout-sync/)
+
 ## Requirements
 
 | | Minimum | Tested on |
