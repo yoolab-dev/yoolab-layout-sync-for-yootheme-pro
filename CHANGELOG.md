@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **WordPress 7.2 or newer is now required**, the latest version today (it was 6.7). A site on an older WordPress keeps the
+  version it has and gets no more updates of this plugin, security fixes included, until it updates WordPress. WordPress
+  does not install this version on an older one, and says which version the site runs and which one is needed. Joomla
+  stays as it was: 5.4.12 on Joomla 5 and 6.2.2 on Joomla 6. PHP 8.4 stays.
 - **Joomla 6.0 and 6.1 are no longer offered an update that would not install.** The installer asks for the latest patch of
   the site's own Joomla line, 5.4.12 on Joomla 5 and 6.2.2 on Joomla 6, and says which version the site runs and which one
   it needs; that is as before. But the update file named every Joomla 6, so a site on 6.0 or 6.1 was shown an update and

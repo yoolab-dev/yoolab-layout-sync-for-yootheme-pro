@@ -43,6 +43,8 @@ trap cleanup EXIT
 gh release download "v$from" --repo "$repo" --dir "$work/from" >/dev/null
 (cd "$work/from" && sha256sum --quiet -c SHA256SUMS)
 DIST="$work/later" "$root/bin/build.sh" all "$later" >/dev/null
+# What WordPress reads before it offers an update: the same minimums as in the header of the plugin.
+check "the update file asks for WordPress $wordpress and PHP 8.4" [ "$(jq -r '"\(.requires) \(.requires_php)"' "$work/later/$slug-wordpress-update.json")" = "$wordpress 8.4" ]
 
 older() { # <site> <1|0>: the CMS says it runs a version below the plugin's minimum, or its own again
     local file=wp-includes/version.php edit="s/^\\\$wp_version = .*/\\\$wp_version = '${below[$1]}';/"
