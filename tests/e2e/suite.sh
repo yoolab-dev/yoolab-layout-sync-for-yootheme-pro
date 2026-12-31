@@ -14,7 +14,7 @@ CLI="${PLAYWRIGHT_CLI:-$HOME/.claude/node_modules/.bin/playwright-cli}"
 ENVS=() # for wp: -e "NAME=value"
 fail=0
 
-wp() { compose run --rm -T "${ENVS[@]}" wp-cli wp --user=admin "$@" 2>/dev/null; }
+wp() { compose exec -T "${ENVS[@]}" wp-cli wp --user=admin "$@" 2>/dev/null; }
 joomla() { compose exec -T -u www-data "$TARGET" php cli/joomla.php "$@" 2>&1; }
 db() { sql "$TARGET" "$1"; }
 php_file() { compose exec -T "$TARGET" php "$@"; } # a script inside the container
@@ -58,24 +58,38 @@ step() { # <session> <goto|fill|click|check|press|hover> <address, selector or k
     *) echo "suite: unknown step $2" >&2; exit 2 ;;
   esac >/dev/null || true
 }
+in_page() { quote "(() => { const it = ($1); return typeof it === 'function' ? it() : it; })()"; }
 eval_in() { # <session> <expression or function>: the value, strings without quotes
-  code "$1" "return await page.evaluate($(quote "(() => { const it = ($2); return typeof it === 'function' ? it() : it; })()"));" | jq -r 'if type == "string" then . else tojson end' 2>/dev/null || true
+  code "$1" "return await page.evaluate($(in_page "$2"));" | jq -r 'if type == "string" then . else tojson end' 2>/dev/null || true
 }
-wait_for() { # <session> <expression that becomes true> [seconds]
-  code "$1" "await page.waitForFunction($(quote "$2"), null, {timeout: ${3:-30}000});" >/dev/null || true
+after() { # <session> <what to do in the page> <expression that becomes true then> [what to read] [seconds]
+  # One call for all of it: playwright-cli adds half a second to each. A condition that never comes true fails the check that reads the answer.
+  local answer
+  answer="$(code "$1" "
+    await page.evaluate($(in_page "$2"));
+    try { await page.waitForFunction($(quote "$3"), null, {timeout: ${5:-20}000, polling: 50}); } catch (e) { return 'never happened'; }
+    return await page.evaluate($(in_page "${4:-1}"));" | jq -r 'if type == "string" then . else tojson end' 2>/dev/null)" || true
+  [[ "$answer" != "never happened" ]] || echo "  ! $1: never true: $3" >&2
+  echo "$answer"
 }
-sign_in() { # <session> <user> <password>
-  step "$1" goto "$LOGIN"
-  if [[ "$PLATFORM" == joomla ]]; then
-    step "$1" fill '#mod-login-username' "$2"; step "$1" fill '#mod-login-password' "$3"; step "$1" click '#btn-login-submit'
-  else
-    step "$1" fill '#user_login' "$2"; step "$1" fill '#user_pass' "$3"; step "$1" click '#wp-submit'
-  fi
-  sleep 2
+sign_in() { # <session> <user> <password>, on a page without unsaved changes
+  local user='#user_login' password='#user_pass' button='#wp-submit'
+  [[ "$PLATFORM" == wordpress ]] || { user='#mod-login-username' password='#mod-login-password' button='#btn-login-submit'; }
+  sign_in_at "$1" "$LOGIN" "$user" "$2" "$password" "$3" "$button"
+}
+sign_in_at() { # <session> <address> <user field> <user> <password field> <password> <button>
+  # WordPress puts the focus into the user field 200 ms after its login page was read. A fill that is under way at that
+  # moment types into that field, and the form, with an empty password, is not sent. So: fill until both fields hold their text.
+  code "$1" "
+    await page.goto($(quote "$2"), {timeout: 60000});
+    for (let filled = false, tries = 0; !filled && tries < 5; tries++) {
+      await page.fill($(quote "$3"), $(quote "$4")); await page.fill($(quote "$5"), $(quote "$6"));
+      filled = await page.evaluate(([user, name, password, text]) => document.querySelector(user).value === name && document.querySelector(password).value === text, [$(quote "$3"), $(quote "$4"), $(quote "$5"), $(quote "$6")]);
+    }
+    await page.click($(quote "$7"));
+    await page.waitForFunction(button => !document.querySelector(button) && document.readyState !== 'loading', $(quote "$7"));" >/dev/null || echo "  ! $1: $4 is not signed in"
 }
 open_customizer() { # <session>
   step "$1" goto "$CUSTOMIZER"
-  wait_for "$1" 'typeof window.yootheme?.http === "function"'
-  [[ "$(eval_in "$1" 'typeof window.yootheme?.http')" == function ]] || { echo "FAIL $1: the customizer did not open"; exit 1; }
-  sleep 1
+  [[ "$(after "$1" 1 'typeof window.yootheme?.http === "function" && document.readyState === "complete"' 'typeof window.yootheme.http' 30)" == function ]] || { echo "FAIL $1: the customizer did not open"; exit 1; }
 }

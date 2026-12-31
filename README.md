@@ -199,9 +199,9 @@ bin/build.sh all 0.5.0             # dist/: both zips, their update files and SB
 act -j check                       # the GitHub CI job, locally (static checks, unit tests, build)
 pre-commit run --all-files         # gitleaks
 tests/e2e/lab/setup.sh             # once: WordPress, Joomla 6 and Joomla 5.4 with YOOtheme Pro
-tests/e2e/run.sh                   # every suite on the three sites; SUITES="ui-panel rights": only those
+tests/e2e/run.sh                   # every suite on the three sites at once; SUITES="ui-panel rights": only those
 BROWSER=firefox tests/e2e/run.sh   # default Chrome
-tests/e2e/faults.py wordpress      # the plugin broken in every way: saves still go through (also joomla, joomla54)
+python3 tests/e2e/faults.py all    # the plugin broken in every way: saves still go through (or one site: wordpress, joomla, joomla54)
 VERSION=0.5.0 tests/e2e/upgrade.sh # over the last release, then an update offered and installed by the CMS
 ```
 

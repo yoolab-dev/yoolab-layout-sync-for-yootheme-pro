@@ -12,12 +12,6 @@ PASS_B="lse2e-editor2-$RANDOM$RANDOM"
 A="lse2e-a-$TARGET-$BROWSER"
 B="lse2e-b-$TARGET-$BROWSER"
 
-click() { # <session> <role> <name>
-  code "$1" "await page.getByRole('$2', {name: '$3', exact: true}).first().click({timeout: 15000});" >/dev/null || echo "  ! $1: no $2 \"$3\""
-}
-notice() { # the messages YOOtheme shows, then gone
-  eval_in "$1" '() => { const all = [...document.querySelectorAll(".uk-notification-message")]; const text = all.map(e => e.innerText.trim()).join(" || ") || "no notification"; all.forEach(e => e.remove()); return text }'
-}
 scripts() {
   if [[ "$PLATFORM" == joomla ]]; then
     db "SELECT JSON_EXTRACT(JSON_UNQUOTE(JSON_EXTRACT(params, '\$.config')), '\$.scripts[*].service_title', '\$.scripts[*].type') FROM #__template_styles WHERE id = $STYLE"
@@ -26,18 +20,24 @@ scripts() {
   fi
 }
 
-add_script() {        # session title — Settings > Scripts > Add Script > Custom Script, disabled, Save
-  click "$1" link Settings; sleep 1; click "$1" link Scripts; sleep 1
-  click "$1" button "Add Script"; sleep 1; click "$1" link "Custom Script"; sleep 1
-  code "$1" "await page.getByRole('checkbox', {name: 'Disable script'}).first().check({timeout: 15000});" >/dev/null || true
+add_script() { # <session> <title>: Settings > Scripts > Add Script > Custom Script, disabled, Save
+  code "$1" "
+    const click = (role, name) => page.getByRole(role, {name, exact: true}).first().click({timeout: 15000});
+    await click('link', 'Settings'); await click('link', 'Scripts'); await click('button', 'Add Script'); await click('link', 'Custom Script');
+    await page.getByRole('checkbox', {name: 'Disable script'}).first().check({timeout: 15000});" >/dev/null || echo "  ! $1: no new script"
   edit_title_and_save "$1" "$2"
 }
 
-edit_title_and_save() {   # session title — on the script editor
-  code "$1" "await page.getByRole('textbox', {name: 'Title'}).first().fill($(quote "$2"), {timeout: 15000});" >/dev/null || true
-  click "$1" button Save
-  wait_for "$1" 'document.querySelector(".uk-notification-message") !== null' 5
-  LAST_NOTICE="$(notice "$1")"; echo "  $1 save: $LAST_NOTICE"
+edit_title_and_save() { # <session> <title>, on the script editor. LAST_NOTICE: the server's answer, and what YOOtheme shows when it refused
+  LAST_NOTICE="$(code "$1" "
+    await page.getByRole('textbox', {name: 'Title'}).first().fill($(quote "$2"), {timeout: 15000});
+    const [answer] = await Promise.all([
+      page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('customizer') && !r.url().includes('layout-sync'), {timeout: 15000}),
+      page.getByRole('button', {name: 'Save', exact: true}).first().click({timeout: 15000})]);
+    if (answer.ok()) return 'server: 200';
+    await page.waitForSelector('.uk-notification-message', {timeout: 5000});
+    return await page.evaluate(status => { const all = [...document.querySelectorAll('.uk-notification-message')]; const text = all.map(e => e.innerText.trim()).join(' || '); all.forEach(e => e.remove()); return 'server: ' + status + ' ' + text; }, answer.status());" | jq -r . 2>/dev/null)" || true
+  echo "  $1 save: ${LAST_NOTICE:-no answer}"
 }
 
 user_delete() {
@@ -70,20 +70,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
-browser_open "$A"; browser_open "$B"
-
 echo "== U1 both users open the customizer"
-sign_in "$A" admin "$PASS"; open_customizer "$A"
-sign_in "$B" editor2 "$PASS_B"; open_customizer "$B"
+{ browser_open "$A"; sign_in "$A" admin "$PASS"; open_customizer "$A"; } & first=$!
+browser_open "$B"; sign_in "$B" editor2 "$PASS_B"; open_customizer "$B"
+wait "$first"
 
 echo "== U2 editor2 saves"
 add_script "$B" "LS editor2 script"
-lacks "U2 saved" "$LAST_NOTICE" "failed"
+check "U2 saved" "$LAST_NOTICE" "server: 200"
 check "U2 stored" "$(scripts)" "LS editor2 script"
 
 echo "== U3 editor2 saves again from the same tab"
 edit_title_and_save "$B" "LS editor2 script v2"
-lacks "U3 saved" "$LAST_NOTICE" "failed"
+check "U3 saved" "$LAST_NOTICE" "server: 200"
 
 echo "== U4 admin saves from the stale tab"
 add_script "$A" "LS admin stale"
@@ -99,7 +98,7 @@ check "U5 still refused" "$LAST_NOTICE" "saved the theme settings at"
 echo "== U6 admin reloads and saves"
 open_customizer "$A"
 add_script "$A" "LS admin fresh"
-lacks "U6 saved" "$LAST_NOTICE" "failed"
+check "U6 saved" "$LAST_NOTICE" "server: 200"
 S6="$(scripts)"
 check "U6 admin script stored" "$S6" "LS admin fresh"
 check "U6 editor2 script kept" "$S6" "LS editor2 script v2"

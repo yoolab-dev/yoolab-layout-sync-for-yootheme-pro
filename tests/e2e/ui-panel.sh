@@ -52,18 +52,17 @@ page_save() {
     ENVS=(-e "LS_BODY=<!-- $(layout "$1") -->"); wp eval "wp_update_post(['ID' => $PAGE, 'post_content' => getenv('LS_BODY')]);" >/dev/null; ENVS=()
   fi
 }
+# shellcheck disable=SC2329  # invoked by cleanup
 lib() { js "yootheme.http('builder/library')$1.res(r => String(r.status)).catch(e => 'ERR ' + e.status)"; }
-click() { js "() => { const el = $1; if (!el) return 'missing'; el.click(); return 'ok'; }"; }
+# The list has its answer from the server: no spinner in the panel.
+LISTED='(() => { const panel = document.querySelector("[data-settings-toggle]")?.parentElement; return !!panel && !panel.querySelector(":scope > [uk-spinner]"); })()'
 open_panel() {
   open_customizer "$S"
-  sleep 1
-  click '[...document.querySelectorAll("a")].find(a => a.textContent.trim() === "Settings")' >/dev/null; sleep 1
-  click '[...document.querySelectorAll("a")].find(a => a.textContent.trim() === "History")' >/dev/null
-  for _ in $(seq 1 15); do [[ -n "$(js '() => document.querySelector("[data-layout-sync-history]") ? "y" : ""')" ]] && break; sleep 1; done
+  code "$S" "
+    for (const name of ['Settings', 'History']) await page.getByRole('link', {name, exact: true}).first().click({timeout: 15000});
+    await page.waitForFunction($(quote "$LISTED"), null, {timeout: 15000});" >/dev/null || echo "  ! the History panel did not open"
 }
-filter_item() {   # click the event title of the item: filters the list to that item
-  click "[...document.querySelectorAll('[data-event] a.uk-link-reset')].find(a => a.textContent.includes('$1'))" >/dev/null; sleep 2
-}
+choose_kind() { echo "(() => { const s = document.querySelector('[data-filter=kind]'); s.value = '$1'; s.dispatchEvent(new Event('change')); })()"; }
 row() { echo "[...document.querySelectorAll('[data-event]')].find(r => r.dataset.event === '$1')"; }
 
 # shellcheck disable=SC2329  # invoked by the EXIT trap
@@ -95,9 +94,10 @@ fi
 open_customizer "$S"
 
 # Library item: added, changed (named "E2E Panel v2"), deleted. Page: v2, then v3.
-lib ".post({id: '$ITEM', element: {name: 'E2E Panel v1', type: 'layout', children: []}})" >/dev/null
-lib ".post({id: '$ITEM', element: {name: 'E2E Panel v2', type: 'layout', children: []}})" >/dev/null
-lib ".query({id: '$ITEM'}).delete()" >/dev/null
+js "(async () => {
+  const library = () => yootheme.http('builder/library');
+  for (const name of ['E2E Panel v1', 'E2E Panel v2']) await library().post({id: '$ITEM', element: {name, type: 'layout', children: []}}).res();
+  await library().query({id: '$ITEM'}).delete().res(); })()" >/dev/null
 page_save 'Panel v2'
 page_save 'Panel v3'
 H=$(history "$ITEM")
@@ -112,38 +112,32 @@ check "X1 panel" "$(js '() => String(document.querySelectorAll("[data-group]").l
 check "X1 our deletion listed" "$(js "() => $(row "$DELETED")?.innerText ?? ''")" "Library: E2E Panel v2"
 
 echo "== X2 filters: kind, then one item"
-js '() => { const s = document.querySelector("[data-filter=kind]"); s.value = "library"; s.dispatchEvent(new Event("change")); return 1 }' >/dev/null; sleep 2
-check "X2 kind=library only" "$(js '() => [...new Set([...document.querySelectorAll("[data-event] a.uk-link-reset")].map(a => a.textContent.split(":")[0]))].join(",")')" "Library"
-filter_item "E2E Panel v2"
-check "X2 only this item" "$(js '() => document.querySelector("[data-filter-clear]")?.parentElement.innerText ?? ""')" "Only: Library: E2E Panel v2"
+check "X2 kind=library only" "$(after "$S" "$(choose_kind library)" "$LISTED" '() => [...new Set([...document.querySelectorAll("[data-event] a.uk-link-reset")].map(a => a.textContent.split(":")[0]))].join(",")')" "Library"
+# A click on the title of an event filters the list to that item.
+check "X2 only this item" "$(after "$S" '[...document.querySelectorAll("[data-event] a.uk-link-reset")].find(a => a.textContent.includes("E2E Panel v2")).click()' "$LISTED" '() => document.querySelector("[data-filter-clear]")?.parentElement.innerText ?? ""')" "Only: Library: E2E Panel v2"
 # History persists across runs, so compare with the CLI count for the same item.
 check "X2 every event of the item" "$(js '() => String(document.querySelectorAll("[data-event]").length)')" "$(history "$ITEM" 100 | tail -n +2 | grep -c ,)"
 
 echo "== X3 name a version (UIkit prompt)"
-click "$(row "$ADDED")?.querySelector('[data-name-version]')" >/dev/null; sleep 1
-js '() => { const i = document.querySelector(".uk-modal.uk-open input"); i.value = "LS E2E named"; i.dispatchEvent(new Event("input")); document.querySelector(".uk-modal.uk-open form")?.requestSubmit?.() ?? document.querySelector(".uk-modal.uk-open .uk-button-primary").click(); return 1 }' >/dev/null; sleep 2
-check "X3 label shown" "$(js "() => $(row "$ADDED")?.querySelector('[data-label]')?.textContent ?? ''")" "LS E2E named"
+after "$S" "$(row "$ADDED").querySelector('[data-name-version]').click()" 'document.querySelector(".uk-modal.uk-open input")' >/dev/null
+check "X3 label shown" "$(after "$S" '() => { const i = document.querySelector(".uk-modal.uk-open input"); i.value = "LS E2E named"; i.dispatchEvent(new Event("input")); i.form.requestSubmit(); }' "$(row "$ADDED")?.querySelector('[data-label]')" "$(row "$ADDED").querySelector('[data-label]').textContent")" "LS E2E named"
 check "X3 label stored" "$(history "$ITEM" | grep "^$ADDED,")" "LS E2E named"
 
+CONFIRMABLE='document.querySelector("[data-layout-sync-confirm]")?.disabled === false' # the preview is there
 echo "== X4 bring back the deleted item through the modal"
-click "$(row "$DELETED")?.querySelector('[data-restore]')" >/dev/null
-for _ in $(seq 1 10); do [[ "$(js '() => String(!document.querySelector("[data-layout-sync-confirm]")?.disabled)')" == true ]] && break; sleep 1; done
-check "X4 modal title" "$(js '() => document.querySelector("[data-layout-sync-modal] .uk-modal-title")?.textContent ?? ""')" "Bring back: Library: E2E Panel v2"
+check "X4 modal title" "$(after "$S" "$(row "$DELETED").querySelector('[data-restore]').click()" "$CONFIRMABLE" '() => document.querySelector("[data-layout-sync-modal] .uk-modal-title")?.textContent ?? ""')" "Bring back: Library: E2E Panel v2"
 check "X4 preview" "$(js '() => document.querySelector("[data-layout-sync-preview]")?.innerText ?? ""')" "E2E Panel v2"
 check "X4 stays open while restoring" "$(js '() => { const d = document.querySelector("[data-layout-sync-modal]"); d.querySelector("[data-layout-sync-confirm]").click(); window.UIkit.modal(d).hide(); return String(d.classList.contains("uk-open")) }')" "true"
-sleep 3
-check "X4 closed after it" "$(js '() => String(!document.querySelector("[data-layout-sync-modal].uk-open"))')" "true"
+check "X4 closed after it" "$(after "$S" 1 "document.querySelector('[data-layout-sync-restored]') && !document.querySelector('[data-layout-sync-modal]') && $LISTED" 'String(!document.querySelector("[data-layout-sync-modal].uk-open"))')" "true"
 check "X4 reload offered" "$(js '() => document.querySelector("[data-layout-sync-restored]")?.innerText ?? ""')" 'Restored "Library: E2E Panel v2"'
 check "X4 live value back" "$(lib_name)" '"E2E Panel v2"'
 check "X4 restored event" "$(history "$ITEM" | sed -n 2p)" ",restored,"
 
 echo "== X5 restore a page layout from the panel (web context)"
-js '() => (document.querySelector("[data-filter-clear]")?.click(), 1)' >/dev/null; sleep 1
-js '() => { const s = document.querySelector("[data-filter=kind]"); s.value = "page"; s.dispatchEvent(new Event("change")); return 1 }' >/dev/null; sleep 2
-click "$(row "$PAGE_V2")?.querySelector('[data-restore]')" >/dev/null
-for _ in $(seq 1 10); do [[ "$(js '() => String(!document.querySelector("[data-layout-sync-confirm]")?.disabled)')" == true ]] && break; sleep 1; done
-check "X5 preview v3 → v2" "$(js '() => document.querySelector("[data-layout-sync-preview]")?.innerText ?? ""')" "Panel v3"
-click 'document.querySelector("[data-layout-sync-confirm]")' >/dev/null; sleep 4
+after "$S" 'document.querySelector("[data-filter-clear]")?.click()' "$LISTED" >/dev/null
+after "$S" "$(choose_kind page)" "$LISTED" >/dev/null
+check "X5 preview v3 → v2" "$(after "$S" "$(row "$PAGE_V2").querySelector('[data-restore]').click()" "$CONFIRMABLE" '() => document.querySelector("[data-layout-sync-preview]")?.innerText ?? ""')" "Panel v3"
+after "$S" 'document.querySelector("[data-layout-sync-confirm]").click()' "document.querySelector('[data-layout-sync-restored]')?.innerText.includes('Page: ') && $LISTED" >/dev/null
 BODY="$(page_body)"
 check "X5 page has v2" "$BODY" "Panel v2"
 lacks "X5 page no longer v3" "$BODY" "Panel v3"
@@ -151,26 +145,27 @@ check "X5 one restored event" "$(history "$PAGE" | sed -n 2p)" ",restored,"
 check "X5 no duplicate event from the save hook" "$(history "$PAGE" | sed -n 3p)" ",changed,"
 
 echo "== X6 the Reload button reloads the customizer"
-click 'document.querySelector("[data-reload]")' >/dev/null; sleep 8
-check "X6 customizer back" "$(js '() => String(typeof window.yootheme?.http)')" "function"
+check "X6 customizer back" "$(after "$S" '() => { window.before = true; document.querySelector("[data-reload]").click(); }' '!window.before && typeof window.yootheme?.http === "function" && document.readyState === "complete"' 'typeof window.yootheme.http' 60)" "function"
 
 echo "== X7 settings: save from the panel, clipboard and guard off after a reload, back on"
-set_setting() {   # key value: types into the panel form like a user
-  js "() => { const i = document.querySelector('[data-setting=$1]'); if (i.type === 'checkbox') { i.checked = $2; i.dispatchEvent(new Event('change')); } else { i.value = '$2'; i.dispatchEvent(new Event('input')); } return 1 }" >/dev/null
+change_settings() { # <object>: types into the panel's form like a user and saves; prints the note below it
+  after "$S" "() => {
+    for (const [key, value] of Object.entries($1)) {
+      const i = document.querySelector('[data-setting=' + key + ']');
+      if (i.type === 'checkbox') { i.checked = value; i.dispatchEvent(new Event('change')); } else { i.value = value; i.dispatchEvent(new Event('input')); }
+    }
+    document.querySelector('[data-settings-save]').click(); }" 'document.querySelector("[data-settings-note]")' 'document.querySelector("[data-settings-note]").textContent'
 }
 open_settings() {
   open_panel
-  click 'document.querySelector("[data-settings-toggle]")' >/dev/null
-  for _ in $(seq 1 10); do [[ -n "$(js '() => document.querySelector("[data-setting=keep]") ? "y" : ""')" ]] && break; sleep 1; done
+  after "$S" 'document.querySelector("[data-settings-toggle]").click()' 'document.querySelector("[data-setting=keep]")' >/dev/null
 }
 on_page() { js '() => JSON.stringify({clipboard: !!window.yootheme?.customizer?.layoutSyncClipboard, guard: JSON.stringify(window.yootheme?.customizer ?? {}).includes("\"layout_sync\"")})'; }
 if [[ "$PLATFORM" == joomla ]]; then settings_put '{}'; else settings_put ''; fi # another test may have saved some
 check "X7 defaults active" "$(on_page)" '{"clipboard":true,"guard":true}'
 open_settings
 check "X7 form shows defaults" "$(js '() => ["keep","days","clipboard","guard","delete_on_uninstall"].map(k => { const i = document.querySelector(`[data-setting=${k}]`); return i.type === "checkbox" ? i.checked : i.value }).join(",")')" "50,90,true,true,false"
-set_setting keep 20; set_setting clipboard false; set_setting guard false
-click 'document.querySelector("[data-settings-save]")' >/dev/null; sleep 2
-check "X7 saved note" "$(js '() => document.querySelector("[data-settings-note]")?.textContent ?? ""')" "Saved."
+check "X7 saved note" "$(change_settings '{keep: 20, clipboard: false, guard: false}')" "Saved."
 STORED="$(settings_raw | tr -d ' ')"
 check "X7 stored keep" "$STORED" '"keep":20'
 check "X7 stored clipboard off" "$STORED" '"clipboard":'
@@ -179,8 +174,7 @@ check "X7 out-of-range clamped by the server" "$(js "yootheme.http('layout-sync/
 open_settings
 check "X7 off after reload" "$(on_page)" '{"clipboard":false,"guard":false}'
 check "X7 form reloaded" "$(js '() => document.querySelector("[data-setting=guard]").checked + "," + document.querySelector("[data-setting=keep]").value')" "false,5"
-set_setting keep 50; set_setting days 90; set_setting clipboard true; set_setting guard true
-click 'document.querySelector("[data-settings-save]")' >/dev/null; sleep 2
+change_settings '{keep: 50, days: 90, clipboard: true, guard: true}' >/dev/null
 open_panel
 check "X7 back on after reload" "$(on_page)" '{"clipboard":true,"guard":true}'
 
