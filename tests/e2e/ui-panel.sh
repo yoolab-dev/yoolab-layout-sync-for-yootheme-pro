@@ -124,11 +124,15 @@ check "X3 label shown" "$(after "$S" '() => { const i = document.querySelector("
 check "X3 label stored" "$(history "$ITEM" | grep "^$ADDED,")" "LS E2E named"
 
 CONFIRMABLE='document.querySelector("[data-layout-sync-confirm]")?.disabled === false' # the preview is there
+# What closing the dialog costs: UIkit hides it once, no script fails, and the page is no longer held as "a dialog is open".
+WATCH_CLOSE='(() => { const w = (window.lsClose ??= (() => { const w = {}; document.addEventListener("hide", e => e.target.matches?.("[data-layout-sync-modal]") && w.hide++, true); window.addEventListener("error", () => w.errors++); return w; })()); w.hide = w.errors = 0; })()'
+CLOSED='() => `${window.lsClose.hide} hide, ${window.lsClose.errors} script errors, page ${document.documentElement.classList.contains("uk-modal-page") ? "held" : "free"}`'
 echo "== X4 bring back the deleted item through the modal"
 check "X4 modal title" "$(after "$S" "$(row "$DELETED").querySelector('[data-restore]').click()" "$CONFIRMABLE" '() => document.querySelector("[data-layout-sync-modal] .uk-modal-title")?.textContent ?? ""')" "Bring back: Library: E2E Panel v2"
 check "X4 preview" "$(js '() => document.querySelector("[data-layout-sync-preview]")?.innerText ?? ""')" "E2E Panel v2"
-check "X4 stays open while restoring" "$(js '() => { const d = document.querySelector("[data-layout-sync-modal]"); d.querySelector("[data-layout-sync-confirm]").click(); window.UIkit.modal(d).hide(); return String(d.classList.contains("uk-open")) }')" "true"
+check "X4 stays open while restoring" "$(js "() => { $WATCH_CLOSE; const d = document.querySelector('[data-layout-sync-modal]'); d.querySelector('[data-layout-sync-confirm]').click(); window.UIkit.modal(d).hide(); return String(d.classList.contains('uk-open')) }")" "true"
 check "X4 closed after it" "$(after "$S" 1 "document.querySelector('[data-layout-sync-restored]') && !document.querySelector('[data-layout-sync-modal]') && $LISTED" 'String(!document.querySelector("[data-layout-sync-modal].uk-open"))')" "true"
+check "X4 closed once, cleanly" "$(js "$CLOSED")" "1 hide, 0 script errors, page free"
 check "X4 reload offered" "$(js '() => document.querySelector("[data-layout-sync-restored]")?.innerText ?? ""')" 'Restored "Library: E2E Panel v2"'
 check "X4 live value back" "$(lib_name)" '"E2E Panel v2"'
 check "X4 restored event" "$(history "$ITEM" | sed -n 2p)" ",restored,"
@@ -137,7 +141,7 @@ echo "== X5 restore a page layout from the panel (web context)"
 after "$S" 'document.querySelector("[data-filter-clear]")?.click()' "$LISTED" >/dev/null
 after "$S" "$(choose_kind page)" "$LISTED" >/dev/null
 check "X5 preview v3 → v2" "$(after "$S" "$(row "$PAGE_V2").querySelector('[data-restore]').click()" "$CONFIRMABLE" '() => document.querySelector("[data-layout-sync-preview]")?.innerText ?? ""')" "Panel v3"
-after "$S" 'document.querySelector("[data-layout-sync-confirm]").click()' "document.querySelector('[data-layout-sync-restored]')?.innerText.includes('Page: ') && $LISTED" >/dev/null
+check "X5 closed once, cleanly, a second time in the same page" "$(after "$S" "() => { $WATCH_CLOSE; document.querySelector('[data-layout-sync-confirm]').click(); }" "document.querySelector('[data-layout-sync-restored]')?.innerText.includes('Page: ') && !document.querySelector('[data-layout-sync-modal]') && $LISTED" "$CLOSED")" "1 hide, 0 script errors, page free"
 BODY="$(page_body)"
 check "X5 page has v2" "$BODY" "Panel v2"
 lacks "X5 page no longer v3" "$BODY" "Panel v3"

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Closing the restore dialog no longer fills the browser's console with errors.** Every time the dialog closed (Cancel, the
+  Escape key, or after a restore) it was hidden dozens of times in Chrome and hundreds of times in Firefox, each with a script
+  error. In Firefox the dialog sometimes stayed on the screen, and in every browser the customizer kept the mark of an open
+  dialog until you reloaded it. The dialog now closes once and is gone.
+
 ## [0.5.0] - 2026-12-30
 
 **This version needs PHP 8.4 or newer.** On Joomla, look under *System → System Information*; on WordPress, under

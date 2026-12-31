@@ -197,9 +197,10 @@ if (!registry || typeof yoo().http !== 'function') {
                 UIkit.util.on(dialog, 'beforehide', (ev) => {
                     if (busy && ev.target === dialog) ev.preventDefault();
                 });
-                UIkit.util.on(dialog, 'hidden', () => {
-                    modal.$destroy(true);
-                });
+                // One microtask later, as UIkit does for its own dialogs. Inside "hidden" UIkit still counts the dialog as open
+                // (the customizer moves it into its own container, so this listener runs before UIkit's): destroying it there
+                // hides it again, which ends here again, until the browser stops the loop.
+                UIkit.util.on(dialog, 'hidden', () => queueMicrotask(() => modal.$destroy(true)));
                 modal.show();
 
                 yoo()

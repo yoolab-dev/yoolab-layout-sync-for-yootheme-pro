@@ -29,14 +29,27 @@ function load() {
     const body = new Node('body');
     const modal = {
         open: false,
-        show() { this.open = true; },
+        listed: false, // on UIkit's list of open dialogs
+        hides: 0,
+        destroyed: 0,
+        show() { this.open = this.listed = true; },
         // Like UIkit: a cancelled `beforehide` keeps the dialog open.
         hide() {
             let cancelled = false;
             body.children[0].fire('beforehide', { preventDefault: () => (cancelled = true) });
-            if (!cancelled) this.open = false;
+            if (cancelled) return;
+            if (++this.hides > 20) throw new RangeError('the dialog hides itself again and again');
+            this.open = false;
+            // In the customizer the plugin's listener runs before UIkit's own, which takes the dialog off the list.
+            body.children[0].fire('hidden');
+            this.listed = false;
         },
-        $destroy() {},
+        // Like UIkit: a dialog that is still on the list is hidden first.
+        $destroy(remove) {
+            if (this.listed) this.hide();
+            this.destroyed++;
+            if (remove) body.children[0].remove();
+        },
     };
     const window = {
         $fields: { FieldText: {} },
@@ -49,7 +62,7 @@ function load() {
             }),
         },
     };
-    const context = { window, console, document: { createElement: (tag) => new Node(tag), body } };
+    const context = { window, console, queueMicrotask, document: { createElement: (tag) => new Node(tag), body } };
     vm.createContext(context);
     vm.runInContext(SOURCE, context);
     const field = window.$fields.FieldLayoutSyncHistory;
@@ -124,6 +137,16 @@ test('after a failed restore the dialog can be closed or retried', async () => {
     await tick();
     modal.hide();
     assert.equal(modal.open, false);
+});
+
+test('a closed restore dialog is hidden once, and removed only after UIkit has finished hiding it', async () => {
+    const { body, modal } = await openDialog();
+    modal.hide();
+    assert.equal(modal.destroyed, 0);
+    await tick();
+    assert.equal(modal.hides, 1);
+    assert.equal(modal.destroyed, 1);
+    assert.equal(body.children.length, 0);
 });
 
 test('an entry without a person says so, instead of blaming the system', () => {
