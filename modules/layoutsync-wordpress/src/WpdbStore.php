@@ -18,8 +18,9 @@ final class WpdbStore implements Store
     {
         $wpdb = Schema::db();
         $data = gzcompress($json, 6);
-        $stored = $wpdb->query($wpdb->prepare(
-            'INSERT IGNORE INTO ' . Schema::blobs() . ' (hash, data, size) VALUES (%s, %s, %d)',
+        $stored = $wpdb->query(self::sql(
+            'INSERT IGNORE INTO %i (hash, data, size) VALUES (%s, %s, %d)',
+            Schema::blobs(),
             $hash,
             $data === false ? $json : $data,
             strlen($json),
@@ -32,7 +33,7 @@ final class WpdbStore implements Store
     public function blob(string $hash): ?string
     {
         $wpdb = Schema::db();
-        $data = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . Schema::blobs() . ' WHERE hash = %s', $hash));
+        $data = $wpdb->get_var(self::sql('SELECT data FROM %i WHERE hash = %s', Schema::blobs(), $hash));
         if (!is_string($data)) {
             return null;
         }
@@ -71,39 +72,43 @@ final class WpdbStore implements Store
     public function get(int $id): ?Event
     {
         $wpdb = Schema::db();
-        $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Schema::events() . ' WHERE id = %d', $id), ARRAY_A);
+        $row = $wpdb->get_row(self::sql('SELECT * FROM %i WHERE id = %d', Schema::events(), $id), ARRAY_A);
 
-        return is_array($row) ? self::event($row) : null;
+        return is_array($row) ? self::event(Typed::map($row)) : null;
     }
 
     public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0, ?int $author = null, ?int $since = null, ?int $until = null): array
     {
         $wpdb = Schema::db();
-        $where = ['1 = 1'];
-        $args = [];
+        // Every part of the query text is written here; the values, the table's name included, go in through placeholders.
+        $where = '1 = 1';
+        $args = [Schema::events()];
         if ($kind !== null) {
-            $where[] = 'kind = %s';
+            $where .= ' AND kind = %s';
             $args[] = $kind->value;
         }
         if ($item !== null) {
-            $where[] = 'item = %s';
+            $where .= ' AND item = %s';
             $args[] = $item;
         }
-        foreach ([['author_id = %d', $author], ['created_at >= %d', $since], ['created_at <= %d', $until]] as [$clause, $value]) {
-            if ($value !== null) {
-                $where[] = $clause;
-                $args[] = $value;
-            }
+        if ($author !== null) {
+            $where .= ' AND author_id = %d';
+            $args[] = $author;
+        }
+        if ($since !== null) {
+            $where .= ' AND created_at >= %d';
+            $args[] = $since;
+        }
+        if ($until !== null) {
+            $where .= ' AND created_at <= %d';
+            $args[] = $until;
         }
         $args[] = max(0, min($limit, self::MAX_ROWS));
         $args[] = max(0, $offset);
 
-        $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT * FROM ' . Schema::events() . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY id DESC LIMIT %d OFFSET %d',
-            ...$args,
-        ), ARRAY_A);
+        $rows = $wpdb->get_results(self::sql('SELECT * FROM %i WHERE ' . $where . ' ORDER BY id DESC LIMIT %d OFFSET %d', ...$args), ARRAY_A);
 
-        return array_map(self::event(...), $rows ?? []);
+        return array_map(self::event(...), self::rows($rows));
     }
 
     public function items(): array
@@ -111,10 +116,10 @@ final class WpdbStore implements Store
         $wpdb = Schema::db();
         $rows = $wpdb->get_results('SELECT DISTINCT kind, item FROM ' . Schema::events(), ARRAY_A);
         $pairs = [];
-        foreach (is_array($rows) ? $rows : [] as $row) {
-            $kind = Kind::tryFrom(Typed::string($row['kind']));
+        foreach (self::rows($rows) as $row) {
+            $kind = Kind::tryFrom(Typed::string($row['kind'] ?? ''));
             if ($kind !== null) {
-                $pairs[] = [$kind, Typed::string($row['item'])];
+                $pairs[] = [$kind, Typed::string($row['item'] ?? '')];
             }
         }
 
@@ -142,10 +147,7 @@ final class WpdbStore implements Store
     {
         $wpdb = Schema::db();
         foreach (array_chunk(array_map('intval', $ids), 500) as $chunk) {
-            $wpdb->query($wpdb->prepare(
-                'DELETE FROM ' . Schema::events() . ' WHERE id IN (' . implode(',', array_fill(0, count($chunk), '%d')) . ')',
-                ...$chunk,
-            ));
+            $wpdb->query(self::sql('DELETE FROM %i WHERE id IN (' . implode(',', array_fill(0, count($chunk), '%d')) . ')', Schema::events(), ...$chunk));
         }
     }
 
@@ -159,6 +161,27 @@ final class WpdbStore implements Store
             WHERE e1.id IS NULL AND e2.id IS NULL");
 
         return is_int($deleted) ? $deleted : 0;
+    }
+
+    /**
+     * The query with its values put in by WordPress. The text itself must be written in this file (WordPress's own rule for
+     * prepare()): a table's name goes in as a value too, through %i.
+     *
+     * @param literal-string $query
+     */
+    private static function sql(string $query, mixed ...$args): string
+    {
+        return Schema::db()->prepare($query, ...$args) ?? throw new \RuntimeException('Layout Sync: WordPress refused a query');
+    }
+
+    /**
+     * What WordPress read, each row as column => value; no rows when the query failed.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function rows(mixed $rows): array
+    {
+        return array_map(Typed::map(...), is_array($rows) ? array_values($rows) : []);
     }
 
     /** @param array<string, mixed> $row */

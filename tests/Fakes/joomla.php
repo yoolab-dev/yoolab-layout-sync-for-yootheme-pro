@@ -8,6 +8,8 @@ namespace Joomla\Database {
     if (!interface_exists(DatabaseInterface::class)) {
         interface DatabaseInterface {}
 
+        interface QueryInterface {}
+
         final class ParameterType
         {
             public const INTEGER = 'int';
@@ -56,6 +58,12 @@ namespace Joomla\Component\Privacy\Administrator\Export {
     }
 }
 
+namespace Joomla\CMS\User {
+    if (!interface_exists(UserFactoryInterface::class)) {
+        interface UserFactoryInterface {}
+    }
+}
+
 namespace Joomla\CMS {
     if (!class_exists(Factory::class)) {
         final class Factory
@@ -73,6 +81,20 @@ namespace Joomla\CMS {
             public static array $states = [];
 
             public static array $messages = [];
+
+            /** What the container hands out instead of its own answer: class name => anything. */
+            public static array $services = [];
+
+            /** User id => [name, username], for the accounts that exist. */
+            public static array $users = [];
+
+            /** What the database answers to a query that reads this plugin's settings, or null for its usual answer. */
+            public static ?string $params = null;
+
+            /** Every call on the database or on a query, in order: "method argument, argument". */
+            public static array $calls = [];
+
+            public static ?object $database = null;
 
             public static function getApplication(): object
             {
@@ -102,9 +124,22 @@ namespace Joomla\CMS {
             public static function getContainer(): object
             {
                 return new class {
-                    public function get(string $id): object
+                    public function get(string $id): mixed
                     {
-                        return new class implements \Joomla\Database\DatabaseInterface {
+                        if (array_key_exists($id, Factory::$services)) {
+                            return Factory::$services[$id];
+                        }
+                        if ($id === \Joomla\CMS\User\UserFactoryInterface::class) {
+                            return new class implements \Joomla\CMS\User\UserFactoryInterface {
+                                public function loadUserById(int $id): object
+                                {
+                                    return (object) ['name' => Factory::$users[$id][0] ?? '', 'username' => Factory::$users[$id][1] ?? ''];
+                                }
+                            };
+                        }
+
+                        // One object stands for the database and for the query it is building, in every call.
+                        return Factory::$database ??= new class implements \Joomla\Database\DatabaseInterface, \Joomla\Database\QueryInterface {
                             private int $id = 0;
 
                             public function getServerType(): string
@@ -119,6 +154,7 @@ namespace Joomla\CMS {
 
                             public function setQuery(string|object $query): static
                             {
+                                Factory::$calls[] = 'setQuery ' . (is_string($query) ? $query : 'the query');
                                 if (is_string($query) && preg_match("/^REPLACE INTO #__layoutsync_state .* VALUES \\('(.*?)', '(.*)'\\)$/", $query, $m) === 1) {
                                     Factory::$states[$m[1]] = $m[2];
                                 }
@@ -126,8 +162,12 @@ namespace Joomla\CMS {
                                 return $this;
                             }
 
-                            public function loadAssocList(): array
+                            public function loadAssocList(): mixed
                             {
+                                if (array_key_exists('loadAssocList', Factory::$services)) {
+                                    return Factory::$services['loadAssocList'];
+                                }
+
                                 return array_map(static fn(string $name, string $value) => ['name' => $name, 'value' => $value], array_keys(Factory::$states), Factory::$states);
                             }
 
@@ -145,16 +185,18 @@ namespace Joomla\CMS {
 
                             public function loadResult(): ?string
                             {
-                                return isset(Factory::$articles[$this->id]) ? (string) Factory::$articles[$this->id] : null;
+                                return Factory::$params ?? (isset(Factory::$articles[$this->id]) ? (string) Factory::$articles[$this->id] : null);
                             }
 
                             public function quoteName(string|array $name): string|array
                             {
-                                return $name;
+                                return Factory::$services['quoteName'] ?? $name;
                             }
 
                             public function __call(string $method, array $args): static
                             {
+                                Factory::$calls[] = trim($method . ' ' . implode(', ', array_map(static fn(mixed $arg): string => is_array($arg) ? implode(' AND ', $arg) : (is_scalar($arg) ? (string) $arg : get_debug_type($arg)), $args)));
+
                                 return $this;
                             }
                         };

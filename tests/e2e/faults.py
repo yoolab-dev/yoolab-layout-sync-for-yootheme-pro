@@ -3,7 +3,7 @@
 halfway does; some of its functions throw; its tables are gone. Every time: visitors get the page, and the theme settings, a
 library item and a page can be saved. Only the history may miss an entry. All of it is undone again, also when the script stops.
 
-Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54>
+Usage: python3 tests/e2e/faults.py <wordpress|joomla|joomla54|wordpress-php86|joomla-php85|all>   (all: the five at the same time)
   Installs dist/'s zip of VERSION (default 0.0.0-dev) first.
 """
 
@@ -11,9 +11,15 @@ import base64
 import json
 import re
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
+
+if sys.argv[1:2] == ["all"]:
+    sites = [subprocess.Popen([sys.executable, __file__, target, *sys.argv[2:]]) for target in ("wordpress", "joomla", "joomla54", "wordpress-php86", "joomla-php85")]
+    signal.signal(signal.SIGTERM, lambda *_: [one.terminate() for one in sites])
+    sys.exit(max(abs(one.wait()) for one in sites))
 
 sys.path.insert(0, str(Path(__file__).parent))
 import site_under_test as site  # noqa: E402
@@ -23,8 +29,7 @@ from site_under_test import (  # noqa: E402
 
 def look(name, locked=False, panel=True, recorded=("config", "library", "page"), refused=True, logged=True):
     """locked: the plugin could not start; recorded: what the history still gets; refused: a tab with old settings is still turned away."""
-    print(f"{site.passed} passed, {site.failed} failed; next: {name}", file=sys.stderr, flush=True)
-    time.sleep(3)  # OPcache looks at files again every 2 s
+    print(f"{TARGET}: {site.passed} passed, {site.failed} failed; next: {name}", file=sys.stderr, flush=True)
     mark = log_mark()
     if locked:
         panel, recorded, refused = False, (), False
@@ -109,8 +114,8 @@ FAULTS = (  # file, function, what changes
     (STORE, "putBlob", {"recorded": ()}),
     *(((ADAPTER + "Maintenance.php", "maybePrune", {}),) if JOOMLA else ()),
 )
-signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that a stopped run repairs the site too
 try:
+    site.look_at_files(every_request=True)
     look("healthy", logged=False)
     for file, function, changes in FAULTS:
         inject(file, function)
@@ -138,6 +143,7 @@ try:
     look("repaired", logged=False)
 finally:
     repair()
+    site.look_at_files(every_request=False)
     site.drop_page(PAGE)
     admin.route("builder/library", method="DELETE", query={"id": "lse2e-faults"})
 print(f"{TARGET} faults: {site.passed} passed, {site.failed} failed")

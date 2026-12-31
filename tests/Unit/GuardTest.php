@@ -27,3 +27,9 @@ it('returns the fallback and logs one line', function (Closure $fault, string $c
     'a type error' => [fn() => (fn(int $n): int => $n)('x'), TypeError::class],
     'a message that is not UTF-8, longer than the limit' => [fn() => throw new LogicException(str_repeat("\xff\n", 400)), LogicException::class],
 ]);
+
+it('writes a line a program can read: the plugin, then the fields, the message cut to 300 letters', function () {
+    Guard::run('save guard', fn() => throw new RuntimeException('no table a/b ' . str_repeat('x', 400)));
+
+    expect((string) file_get_contents($this->log))->toMatch('#^\[[^\]]+\] layoutsync \{"event":"failed","level":"error","where":"save guard","error":"RuntimeException","message":"no table a/b x{287}","at":"GuardTest\.php:\d+"\}\n$#');
+});

@@ -170,12 +170,16 @@ if (!registry || typeof yoo().http !== 'function') {
                     return;
                 }
 
+                // Where the keyboard is now: UIkit returns the focus only to a toggle of its own, so this dialog does it.
+                const opener = document.activeElement;
+                const name = `layout-sync-restore-${e.id}`;
                 const status = el('div', { class: 'uk-margin' }, [el('div', { 'uk-spinner': 'ratio: 0.6' })]);
                 const confirm = el('button', { class: 'uk-button uk-button-primary', type: 'button', disabled: '', 'data-layout-sync-confirm': '', text: this.restoreText(e) });
                 const cancel = el('button', { class: 'uk-button uk-button-default uk-modal-close uk-margin-small-right', type: 'button', text: this.$t('Cancel') });
                 const dialog = el('div', { class: 'uk-modal', 'data-layout-sync-modal': '' }, [
-                    el('div', { class: 'uk-modal-dialog uk-modal-body' }, [
-                        el('h2', { class: 'uk-modal-title uk-h4', text: `${this.restoreText(e)}: ${this.eventTitle(e)}` }),
+                    // UIkit gives this element the role of a dialog; its title is the name a screen reader says.
+                    el('div', { class: 'uk-modal-dialog uk-modal-body', 'aria-labelledby': name }, [
+                        el('h2', { class: 'uk-modal-title uk-h4', id: name, text: `${this.restoreText(e)}: ${this.eventTitle(e)}` }),
                         el('p', { class: 'uk-text-meta', text: this.$t('The current version is kept in the history, so this can be undone.') }),
                         status,
                         el('p', { class: 'uk-text-right uk-margin-remove-bottom' }, [
@@ -193,13 +197,32 @@ if (!registry || typeof yoo().http !== 'function') {
                     confirm.toggleAttribute('disabled', state);
                     cancel.toggleAttribute('disabled', state);
                     confirm.textContent = state ? this.$t('Restoring…') : this.restoreText(e);
+                    // A button that is switched off lets go of the keyboard: the dialog holds it meanwhile, then hands it back.
+                    if (state) dialog.focus();
+                    else if (document.activeElement === dialog) confirm.focus();
                 };
+                // Tab stays in the dialog. UIkit brings the focus back from the page behind it, but not from the frame that
+                // previews the site, which is where Shift+Tab leads: from there Escape no longer reaches the dialog.
+                dialog.addEventListener('keydown', (ev) => {
+                    if (ev.key !== 'Tab') return;
+                    const stops = [status.querySelector('[data-layout-sync-preview]'), cancel, confirm].filter((stop) => stop && !stop.hasAttribute('disabled'));
+                    const next = stops.indexOf(document.activeElement) + (ev.shiftKey ? -1 : 1);
+                    ev.preventDefault();
+                    (stops[next] ?? stops.at(ev.shiftKey ? -1 : 0) ?? dialog).focus();
+                });
                 UIkit.util.on(dialog, 'beforehide', (ev) => {
                     if (busy && ev.target === dialog) ev.preventDefault();
                 });
-                UIkit.util.on(dialog, 'hidden', () => {
-                    modal.$destroy(true);
-                });
+                // One microtask later, as UIkit does for its own dialogs. Inside "hidden" UIkit still counts the dialog as open
+                // (the customizer moves it into its own container, so this listener runs before UIkit's): destroying it there
+                // hides it again, which ends here again, until the browser stops the loop.
+                UIkit.util.on(dialog, 'hidden', () =>
+                    queueMicrotask(() => {
+                        modal.$destroy(true);
+                        // Back to the button that opened the dialog, or to the top of the panel when the list no longer has it.
+                        (opener?.isConnected ? opener : this.$el?.querySelector('select'))?.focus();
+                    }),
+                );
                 modal.show();
 
                 yoo()
@@ -251,7 +274,8 @@ if (!registry || typeof yoo().http !== 'function') {
 
                 return el('div', {}, [
                     el('div', { class: 'uk-text-meta uk-margin-small-bottom', text: this.$t('Restoring changes (current → that version):') }),
-                    el('ul', { class: 'uk-list uk-list-divider uk-margin-remove', 'data-layout-sync-preview': '', style: 'max-height: 50vh; overflow: auto' }, rows),
+                    // A long list scrolls: with the focus on it the arrow keys do that.
+                    el('ul', { class: 'uk-list uk-list-divider uk-margin-remove', 'data-layout-sync-preview': '', tabindex: '0', 'aria-label': this.$t('Changes'), style: 'max-height: 50vh; overflow: auto' }, rows),
                 ]);
             },
 
@@ -301,10 +325,10 @@ if (!registry || typeof yoo().http !== 'function') {
 
                 const number = (key, label, min, max) =>
                     h('div', { class: 'uk-margin-small' }, [
-                        h('label', { class: 'uk-form-label' }, this.$t(label)),
+                        h('label', { class: 'uk-form-label', attrs: { for: `layout-sync-${key}` } }, this.$t(label)),
                         h('input', {
                             class: 'uk-input uk-form-small',
-                            attrs: { type: 'number', min, max, 'data-setting': key, disabled: readonly },
+                            attrs: { id: `layout-sync-${key}`, type: 'number', min, max, 'data-setting': key, disabled: readonly },
                             domProps: { value: s[key] },
                             on: { input: (ev) => (s[key] = Number(ev.target.value)) },
                         }),

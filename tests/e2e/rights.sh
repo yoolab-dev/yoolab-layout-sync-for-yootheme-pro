@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # JS/PHP code in single quotes is intentional
 # What a restore may not do, tried in the real customizer by a user who is not the site's administrator
-# (TARGET=wordpress, default, joomla or joomla54):
+# (TARGET: wordpress, the default, or any other site of the lab):
 #   - Yoolab White Label running: its client may not restore a setting kept for the agency (`webp`), may
 #     restore any other, and the agency may restore both;
 #   - that user may not change Layout Sync's settings (they decide how long the history is kept);
@@ -23,12 +23,15 @@ js() { eval_in "$1" "$2"; }
 # White Label's released package, installed for this suite and removed again.
 wl=0.6.0
 package="$root/.playwright/yoolab-white-label-for-yootheme-pro-$PLATFORM-$wl.zip"
+exec {lock}>"$root/.playwright/white-label.lock"
+flock "$lock" # two sites may want the same file
 [[ -f "$package" ]] || gh release download "v$wl" --repo yoolab-dev/yoolab-white-label-for-yootheme-pro --dir "$root/.playwright" --pattern "*-$PLATFORM-$wl.zip" >/dev/null
+exec {lock}>&-
 white_label() { # <on|off>
   if [[ "$PLATFORM" == wordpress && "$1" == on ]]; then
-    compose cp "$package" wordpress:/var/www/html/white-label.zip >/dev/null 2>&1
+    compose cp "$package" "$TARGET:/var/www/html/white-label.zip" >/dev/null 2>&1
     wp plugin install /var/www/html/white-label.zip --force --activate >/dev/null
-    compose exec -T wordpress rm -f white-label.zip
+    compose exec -T "$TARGET" rm -f white-label.zip
   elif [[ "$PLATFORM" == wordpress ]]; then wp plugin uninstall yoolab-white-label-for-yootheme-pro --deactivate >/dev/null
   elif [[ "$1" == on ]]; then
     compose cp "$package" "$TARGET:/var/www/html/tmp/white-label.zip" >/dev/null 2>&1
@@ -71,8 +74,9 @@ else
   wp user create lse2e-client lse2e-client@example.test --role=editor --user_pass="$CLIENT_PASS" >/dev/null
   wp user add-cap lse2e-client edit_theme_options >/dev/null
 fi
-browser_open "$A"; sign_in "$A" admin "$PASS"; open_customizer "$A"
+{ browser_open "$A"; sign_in "$A" admin "$PASS"; open_customizer "$A"; } & first=$!
 browser_open "$C"; sign_in "$C" lse2e-client "$CLIENT_PASS"; open_customizer "$C"
+wait "$first"
 
 echo "== R1 White Label: the agency switches off WebP and changes another setting"
 check "R1 save on" "$(save '{webp: true, layoutsync_e2e: {v: 1}}')" "200"

@@ -20,11 +20,17 @@ final class MemoryPlatform implements Platform
         /** Simulates a broken guard state table (database error). */
         public bool $brokenState = false,
         public array $names = [1 => 'Admin', 2 => 'Editor'],
+        /** The theme settings as stored, and who stored them last. */
+        public string $stored = '{}',
+        /** @var array{tab: ?string, hash: string, author: int, time: int}|null */
+        public ?array $last = null,
+        /** Simulates a user table that cannot be read. */
+        public bool $brokenNames = false,
     ) {}
 
     public function storedConfigRaw(): string
     {
-        return '{}';
+        return $this->stored;
     }
 
     public function lastConfigWriter(): ?array
@@ -33,7 +39,7 @@ final class MemoryPlatform implements Platform
             throw new \RuntimeException('Table layoutsync_state does not exist');
         }
 
-        return null;
+        return $this->last;
     }
 
     public function currentUser(): int
@@ -43,6 +49,10 @@ final class MemoryPlatform implements Platform
 
     public function userName(int $id): string
     {
+        if ($this->brokenNames) {
+            throw new \RuntimeException('Table users does not exist');
+        }
+
         return $this->names[$id] ?? '';
     }
 

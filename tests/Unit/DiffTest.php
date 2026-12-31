@@ -73,3 +73,32 @@ it('caps the number of changes but reports the total', function () {
 it('reports nothing for equal values', function () use ($tree) {
     expect(Diff::compute($tree('a'), $tree('a')))->toBe(['changes' => [], 'total' => 0]);
 });
+
+it('reports an element that goes, one replaced by another kind, a node that gets a name or another one', function () {
+    $col = static fn(array $kids, ?string $name = null) => ['type' => 'column', 'children' => $kids] + ($name === null ? [] : ['name' => $name]);
+    $h = ['type' => 'headline', 'props' => ['content' => 'x']];
+    $button = ['type' => 'button', 'name' => 'Buy', 'props' => []];
+    $custom = ['type' => 'my_own-element', 'props' => []];
+
+    expect(Diff::compute($col([$h, $button]), $col([$h]))['changes'])->toBe([['label' => 'Button “Buy”', 'op' => 'removed', 'before' => 'Button “Buy”', 'after' => '']])
+        ->and(Diff::compute($col([$h]), $col([$custom]))['changes'])->toBe([['label' => 'My Own Element 1', 'op' => 'changed', 'before' => 'Headline 1', 'after' => 'My Own Element 1']])
+        ->and(Diff::compute($col([$h]), $col([$h], 'Left'))['changes'])->toBe([['label' => 'name', 'op' => 'added', 'before' => '', 'after' => 'Left']])
+        ->and(Diff::compute($col([$h], 'Left'), $col([$h], 'Right'))['changes'])->toBe([['label' => 'name', 'op' => 'changed', 'before' => 'Left', 'after' => 'Right']])
+        ->and(Diff::compute($col([$h, $h]), $col([$h, ['type' => 'headline', 'props' => ['content' => 'y']]]))['changes'])->toBe([['label' => 'Headline 2 · content', 'op' => 'changed', 'before' => 'x', 'after' => 'y']]);
+});
+
+it('reports a setting that comes, one that goes, and a value of another kind, each with its whole text', function () {
+    expect(Diff::compute(['a' => 1], ['a' => 1, 'b' => ['x' => '/p']])['changes'])->toBe([['label' => 'b', 'op' => 'added', 'before' => '', 'after' => '{"x":"/p"}']])
+        ->and(Diff::compute(['menu' => ['a' => 1, 'b' => 'ü']], ['menu' => ['a' => 1]])['changes'])->toBe([['label' => 'menu · b', 'op' => 'removed', 'before' => 'ü', 'after' => '']])
+        ->and(Diff::compute('  <b>old</b> ', ['list'])['changes'])->toBe([['label' => '(value)', 'op' => 'changed', 'before' => 'old', 'after' => '["list"]']])
+        ->and(Diff::compute(null, 'new')['changes'])->toBe([['label' => '(value)', 'op' => 'added', 'before' => '', 'after' => 'new']])
+        ->and(Diff::compute(['layout' => 'stacked'], ['layout' => 'horizontal'])['changes'][0]['label'])->toBe('layout');
+});
+
+it('cuts a value after 89 letters and marks the cut; 90 letters stay whole', function () {
+    $text = static fn(int $n) => Diff::compute(['t' => 'a'], ['t' => str_repeat('ä', $n)])['changes'][0]['after'];
+
+    expect($text(90))->toBe(str_repeat('ä', 90))
+        ->and($text(91))->toBe(str_repeat('ä', 89) . '…')
+        ->and(Diff::compute(['a' => 1, 'b' => 2], ['a' => 2, 'b' => 3])['total'])->toBe(2);
+});

@@ -10,10 +10,12 @@ import urllib.parse
 import urllib.request
 
 STYLE = 0  # id of the YOOtheme template style on Joomla, set by the test
+BASES = {"wordpress": "http://localhost:8930", "joomla": "http://localhost:8931", "joomla54": "http://localhost:8932",
+         "wordpress-php86": "http://localhost:8933", "joomla-php85": "http://localhost:8934"}  # the lab's sites, as in lib.sh
 
 
 class Session:
-    BASE = "http://localhost:8930"
+    BASE = BASES["wordpress"]
 
     def __init__(self, user: str, password: str = "yootheme-local-123") -> None:
         self.jar = http.cookiejar.CookieJar()
@@ -62,7 +64,7 @@ class Session:
 
 
 class JoomlaSession(Session):
-    BASE = "http://localhost:8931"
+    BASE = BASES["joomla"]
     ADMIN = "/administrator/index.php"
 
     def login(self, user, password):
@@ -93,10 +95,6 @@ class JoomlaSession(Session):
         data = {name: value for name, value in {**data, **fields}.items() if value is not None}
         key = "extension_id" if view == "plugin" else "id"
         return opened, self.request(f"{address}&layout=edit&{key}={record}", data)
-
-
-class Joomla54Session(JoomlaSession):
-    BASE = "http://localhost:8932"
 
 
 def form_token(html):

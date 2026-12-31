@@ -6,6 +6,8 @@ namespace LayoutSync\Joomla;
 
 use LayoutSync\Typed;
 use Joomla\CMS\Factory;
+use Joomla\CMS\MVC\Factory\MVCFactoryServiceInterface;
+use Joomla\Component\Content\Administrator\Model\ArticleModel;
 use LayoutSync\Items;
 use LayoutSync\Json;
 use LayoutSync\Kind;
@@ -129,9 +131,10 @@ final class JoomlaTarget implements Target
     /** Like YOOtheme's PageController::savePage: rendered introtext + builder JSON, saved by ArticleModel. */
     private static function writeArticle(int $id, mixed $layout): void
     {
-        /** @var \Joomla\Component\Content\Administrator\Model\ArticleModel $model */
-        $model = Factory::getApplication()->bootComponent('com_content')->getMVCFactory()
-            ->createModel('Article', 'Administrator', ['ignore_request' => true]);
+        $component = Factory::getApplication()->bootComponent('com_content');
+        $component instanceof MVCFactoryServiceInterface || throw new \UnexpectedValueException('Joomla\'s content component has no model factory');
+        $model = $component->getMVCFactory()->createModel('Article', 'Administrator', ['ignore_request' => true]);
+        $model instanceof ArticleModel || throw new \UnexpectedValueException('Joomla\'s content component has no article model');
         $article = $model->getItem($id);
         if (!$article || empty($article->id)) {
             throw new \RuntimeException("Layout Sync: article {$id} not found");

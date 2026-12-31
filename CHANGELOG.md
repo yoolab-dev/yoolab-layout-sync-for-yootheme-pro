@@ -4,6 +4,43 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-12-31
+
+### Changed
+
+- **WordPress 7.2 or newer is now required**, the latest version today (it was 6.7). A site on an older WordPress keeps the
+  version it has and gets no more updates of this plugin, security fixes included, until it updates WordPress. WordPress
+  does not install this version on an older one, and says which version the site runs and which one is needed. Joomla
+  stays as it was: 5.4.12 on Joomla 5 and 6.2.2 on Joomla 6. PHP 8.4 stays.
+- **Joomla 6.0 and 6.1 are no longer offered an update that would not install.** The installer asks for the latest patch of
+  the site's own Joomla line, 5.4.12 on Joomla 5 and 6.2.2 on Joomla 6, and says which version the site runs and which one
+  it needs; that is as before. But the update file named every Joomla 6, so a site on 6.0 or 6.1 was shown an update and
+  then refused. It now names Joomla 5.4 and Joomla 6.2 or newer only. Such a site keeps the plugin it has and gets no
+  more updates, security fixes included, until it updates Joomla.
+- The code is now checked against WordPress's and Joomla's own code, on both Joomla lines, and for functions they have
+  deprecated; it was checked against signatures written by hand. Where a CMS promises less than those signatures did, the
+  code now checks what it gets. Nothing changes on your site.
+- Development: the unit tests are now tested themselves. `composer mutate` puts some 1050 small faults into the core and the
+  update notice, one at a time, and fails when the tests notice fewer than 90 % of them. Nothing changes on your site.
+- Development: a deprecation or a notice now fails the unit tests on every PHP. The test lab has two more sites, a
+  WordPress on PHP 8.6 and a Joomla on PHP 8.5, where every suite fails when PHP reports anything about the plugin. The
+  upgrade test proves on real sites that a site one patch below the minimum is refused. The lab's images get their updates
+  like every other dependency. Nothing changes on your site.
+
+### Fixed
+
+- **Closing the restore dialog no longer fills the browser's console with errors.** Every time the dialog closed (Cancel, the
+  Escape key, or after a restore) it was hidden dozens of times in Chrome and hundreds of times in Firefox, each with a script
+  error. In Firefox the dialog sometimes stayed on the screen, and in every browser the customizer kept the mark of an open
+  dialog until you reloaded it. The dialog now closes once and is gone.
+- **The restore dialog works with the keyboard.** When it closes, the focus is back on the button that opened it; it used
+  to be lost, and you had to find your place in the list again. Tab and Shift+Tab stay in the dialog: Shift+Tab used to
+  move into the preview of the site, and from there the Escape key no longer closed the dialog. While a restore runs, and
+  after one that fails, the keyboard stays in the dialog too. A long list of changes can be scrolled with the arrow keys
+  in every browser; Safari used to skip it.
+- **Screen readers say what they are on.** The restore dialog is announced by its title, and the two number fields of
+  the settings by their labels. Before, none of them had a name.
+
 ## [0.5.0] - 2026-12-30
 
 **This version needs PHP 8.4 or newer.** On Joomla, look under *System → System Information*; on WordPress, under

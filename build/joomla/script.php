@@ -5,7 +5,9 @@ declare(strict_types=1);
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
+use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
+use Joomla\Database\QueryInterface;
 
 defined('_JEXEC') or exit;
 
@@ -15,15 +17,21 @@ defined('_JEXEC') or exit;
  * on: the history may be the only copy of a deleted template or library item.
  */
 return new class () implements InstallerScriptInterface {
+    /**
+     * The latest patch of every line that Joomla still maintains, on the day of the release: each site is held to the
+     * minimum of its own line. The update file names the same lines (bin/build.sh, <targetplatform>).
+     */
+    public const JOOMLA = [5 => '5.4.12', 6 => '6.2.2'];
+
     private const TABLES = ['#__layoutsync_events', '#__layoutsync_blobs', '#__layoutsync_state'];
 
     public function install(InstallerAdapter $adapter): bool
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->createQuery()
-            ->update($db->quoteName('#__extensions'))
-            ->set($db->quoteName('enabled') . ' = 1')
-            ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
+        $db = $this->db();
+        $query = $this->query($db)
+            ->update($this->name($db, '#__extensions'))
+            ->set($this->name($db, 'enabled') . ' = 1')
+            ->where($this->plugin($db));
         $db->setQuery($query)->execute();
 
         return true;
@@ -36,16 +44,16 @@ return new class () implements InstallerScriptInterface {
 
     public function uninstall(InstallerAdapter $adapter): bool
     {
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $query = $db->createQuery()
-            ->select($db->quoteName('params'))
-            ->from($db->quoteName('#__extensions'))
-            ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
+        $db = $this->db();
+        $query = $this->query($db)
+            ->select($this->name($db, 'params'))
+            ->from($this->name($db, '#__extensions'))
+            ->where($this->plugin($db));
         $params = json_decode(is_string($stored = $db->setQuery($query)->loadResult()) ? $stored : '', true);
 
         if (is_array($params) && filter_var($params['delete_on_uninstall'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             foreach (self::TABLES as $table) {
-                $db->setQuery('DROP TABLE IF EXISTS ' . $db->quoteName($table))->execute();
+                $db->setQuery('DROP TABLE IF EXISTS ' . $this->name($db, $table))->execute();
             }
         }
 
@@ -64,15 +72,12 @@ return new class () implements InstallerScriptInterface {
         if (PHP_VERSION_ID < 80400) {
             $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
         }
-        // The oldest supported branch and the current one, at the releases that fixed the critical
-        // 2026 core advisories (CVE-2026-123214, CVE-2026-133347).
-        $minimum = version_compare(JVERSION, '6.0', '>=') ? '6.2.2' : '5.4.12';
-        if (version_compare(JVERSION, $minimum, '<')) {
-            $problems[] = 'Joomla ' . $minimum . ' or newer (this site runs ' . JVERSION . ')';
+        if (($joomla = $this->lacks(JVERSION)) !== null) {
+            $problems[] = $joomla;
         }
         // Joomla skips the SQL files of another database without a word, and the plugin would record nothing.
         // MariaDB answers "mysql" too, with either driver.
-        $database = Factory::getContainer()->get(DatabaseInterface::class)->getServerType();
+        $database = $this->db()->getServerType();
         if ($database !== 'mysql') {
             $problems[] = 'a MySQL or MariaDB database (this site uses ' . $database . ')';
         }
@@ -88,8 +93,55 @@ return new class () implements InstallerScriptInterface {
         return false;
     }
 
+    /**
+     * What a site on this Joomla lacks, or null. A line older than the listed ones needs the oldest of them. A newer line
+     * (7) is let in: this is a minimum, the update file is what limits the lines, and a refusal here would lock the plugin
+     * out on the day that line comes out.
+     */
+    public function lacks(string $joomla): ?string
+    {
+        $line = (int) $joomla;
+        $oldest = min(array_keys(self::JOOMLA));
+        $minimum = self::JOOMLA[$line] ?? ($line < $oldest ? self::JOOMLA[$oldest] : null);
+
+        return $minimum !== null && version_compare($joomla, $minimum, '<') ? 'Joomla ' . $minimum . ' or newer (this site runs ' . $joomla . ')' : null;
+    }
+
     public function postflight(string $type, InstallerAdapter $adapter): bool
     {
         return true;
+    }
+
+    // The plugin's own classes are not loaded while Joomla installs or removes it, so the three helpers stand here too.
+
+    private function db(): DatabaseInterface
+    {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+
+        return $db instanceof DatabaseInterface ? $db : throw new \UnexpectedValueException('Joomla has no database');
+    }
+
+    /** Joomla 5.4's DatabaseInterface has no createQuery(), only its drivers have it; getQuery(true) exists on both lines. */
+    private function query(DatabaseInterface $db): QueryInterface
+    {
+        return $db instanceof DatabaseDriver ? $db->createQuery() : $db->getQuery(true);
+    }
+
+    /** quoteName() declares "array|string" whatever it is given; one name gives one string. */
+    private function name(DatabaseInterface $db, string $name): string
+    {
+        $quoted = $db->quoteName($name);
+
+        return is_string($quoted) ? $quoted : throw new \UnexpectedValueException('quoteName() gave no string for ' . $name);
+    }
+
+    /** @return list<string> the conditions that name this plugin's row in #__extensions */
+    private function plugin(DatabaseInterface $db): array
+    {
+        return [
+            $this->name($db, 'element') . ' = ' . $db->quote('layoutsync'),
+            $this->name($db, 'folder') . ' = ' . $db->quote('system'),
+            $this->name($db, 'type') . ' = ' . $db->quote('plugin'),
+        ];
     }
 };
