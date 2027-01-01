@@ -11,6 +11,7 @@ use LayoutSync\Kind;
 use LayoutSync\Restorer;
 use LayoutSync\Retention;
 use LayoutSync\Store;
+use LayoutSync\Texts;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -26,6 +27,9 @@ use function YOOtheme\app;
 final class Command extends AbstractCommand
 {
     public const NAMES = ['list', 'show', 'restore', 'label', 'prune'];
+
+    /** The answers; the help stays in English, like that of Joomla's own commands. */
+    private Texts $texts;
 
     /** @param \Closure(): void $boot loads YOOtheme and the plugin modules (the console does not fire onAfterInitialise) */
     public function __construct(private readonly string $verb, private readonly \Closure $boot)
@@ -62,6 +66,7 @@ final class Command extends AbstractCommand
     {
         $io = new SymfonyStyle($input, $output);
         ($this->boot)();
+        $this->texts = new Texts(app(JoomlaPlatform::class)->locale());
 
         try {
             return match ($this->verb) {
@@ -72,7 +77,7 @@ final class Command extends AbstractCommand
                 default => $this->prune($io),
             };
         } catch (\InvalidArgumentException|\DomainException $e) {
-            $io->error($e->getMessage());
+            $io->error($this->texts->get($e->getMessage()));
 
             return 1;
         }
@@ -81,12 +86,12 @@ final class Command extends AbstractCommand
     private function list(InputInterface $input, SymfonyStyle $io): int
     {
         $kindOption = $input->getOption('kind');
-        $kind = is_string($kindOption) ? (Kind::tryFrom($kindOption) ?? throw new \InvalidArgumentException("unknown kind '{$kindOption}'")) : null;
+        $kind = is_string($kindOption) ? (Kind::tryFrom($kindOption) ?? throw new \InvalidArgumentException($this->texts->get("unknown kind '%s'", $kindOption))) : null;
         $item = $input->getOption('item');
         $platform = app(JoomlaPlatform::class);
-        $rows = array_map(static fn($e) => [
+        $rows = array_map(fn($e) => [
             $e->id, gmdate('Y-m-d H:i:s', $e->createdAt), $e->kind->value, $e->item, $e->name, $e->action,
-            $platform->userName($e->authorId) ?: ($e->authorId === 0 ? 'unknown user' : "#{$e->authorId}"), $e->label ?? '',
+            $platform->userName($e->authorId) ?: ($e->authorId === 0 ? $this->texts->get('unknown user') : "#{$e->authorId}"), $e->label ?? '',
         ], app(Store::class)->query($kind, is_string($item) ? $item : null, Typed::int($input->getOption('limit'))));
         $head = ['id', 'when', 'kind', 'item', 'name', 'action', 'author', 'label'];
 
@@ -108,7 +113,7 @@ final class Command extends AbstractCommand
     {
         $preview = app(Restorer::class)->preview(Typed::int($input->getArgument('id')), $input->getOption('before') ? 'before' : 'after');
         if ($preview['changes'] === []) {
-            $io->success('No difference: the live value already matches.');
+            $io->success($this->texts->get('No difference: the live value already matches.'));
 
             return 0;
         }
@@ -116,7 +121,7 @@ final class Command extends AbstractCommand
             $io->writeln("[{$c['op']}] {$c['label']}: {$c['before']} → {$c['after']}");
         }
         if ($preview['total'] > count($preview['changes'])) {
-            $io->writeln('… and ' . ($preview['total'] - count($preview['changes'])) . ' more');
+            $io->writeln($this->texts->get('… and %d more', $preview['total'] - count($preview['changes'])));
         }
 
         return 0;
@@ -125,16 +130,16 @@ final class Command extends AbstractCommand
     private function restore(InputInterface $input, SymfonyStyle $io): int
     {
         $id = Typed::int($input->getArgument('id'));
-        $event = app(Store::class)->get($id) ?? throw new \InvalidArgumentException("event {$id} not found");
+        $event = app(Store::class)->get($id) ?? throw new \InvalidArgumentException($this->texts->get('event %s not found', $id));
         if ($event->kind === Kind::Page) {
             // YOOtheme renders the article's HTML with services that need a web application.
-            throw new \InvalidArgumentException('Article layouts cannot be restored from the console: YOOtheme Pro cannot render them here. Restore them from the Joomla administrator.');
+            throw new \InvalidArgumentException($this->texts->get('Article layouts cannot be restored from the console: YOOtheme Pro cannot render them here. Restore them from the Joomla administrator.'));
         }
         $restored = app(Restorer::class)->restore($id, 0, $input->getOption('before') ? 'before' : 'after');
 
         $restored === null
-            ? $io->success('Nothing to do: the live value already matches.')
-            : $io->success("Restored {$event->kind->value} '{$event->name}' (event {$restored->id}; undo with: layoutsync:restore {$restored->id} --before).");
+            ? $io->success($this->texts->get('Nothing to do: the live value already matches.'))
+            : $io->success($this->texts->get("Restored %s '%s' (event %d; undo with: %s).", $event->kind->value, $event->name, (int) $restored->id, "layoutsync:restore {$restored->id} --before"));
 
         return 0;
     }
@@ -143,17 +148,17 @@ final class Command extends AbstractCommand
     {
         $id = Typed::int($input->getArgument('id'));
         $store = app(Store::class);
-        $store->get($id) ?? throw new \InvalidArgumentException("event {$id} not found");
+        $store->get($id) ?? throw new \InvalidArgumentException($this->texts->get('event %s not found', $id));
         $text = trim(Typed::string($input->getArgument('text')));
         $store->label($id, $text === '' ? null : $text);
-        $io->success('Labelled.');
+        $io->success($this->texts->get('Labelled.'));
 
         return 0;
     }
 
     private function prune(SymfonyStyle $io): int
     {
-        $io->success('Pruned ' . Retention::run(app(Store::class), app(\LayoutSync\Platform::class), time()) . ' event(s).');
+        $io->success($this->texts->get('Pruned %d event(s).', Retention::run(app(Store::class), app(\LayoutSync\Platform::class), time())));
 
         return 0;
     }

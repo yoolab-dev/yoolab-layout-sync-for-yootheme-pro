@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
+use Joomla\CMS\Language\Text;
 use Joomla\Database\DatabaseDriver;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Database\QueryInterface;
@@ -70,7 +71,7 @@ return new class () implements InstallerScriptInterface {
         // Joomla ignores a minimum PHP in the install manifest; this is the only guard. The plugin's
         // code targets PHP 8.4 and would break every request on older PHP with a parse error.
         if (PHP_VERSION_ID < 80400) {
-            $problems[] = 'PHP 8.4 or newer (this site runs ' . PHP_VERSION . ')';
+            $problems[] = $this->requirement('PHP', '8.4', PHP_VERSION);
         }
         if (($joomla = $this->lacks(JVERSION)) !== null) {
             $problems[] = $joomla;
@@ -79,14 +80,18 @@ return new class () implements InstallerScriptInterface {
         // MariaDB answers "mysql" too, with either driver.
         $database = $this->db()->getServerType();
         if ($database !== 'mysql') {
-            $problems[] = 'a MySQL or MariaDB database (this site uses ' . $database . ')';
+            $problems[] = $this->text('DATABASE', 'a MySQL or MariaDB database (this site uses %database%)', ['%database%' => $database]);
         }
         if ($problems === []) {
             return true;
         }
 
+        $needed = array_shift($problems);
+        foreach ($problems as $problem) {
+            $needed = $this->text('AND', '%first% and %second%', ['%first%' => $needed, '%second%' => $problem]);
+        }
         Factory::getApplication()->enqueueMessage(
-            htmlspecialchars('Yoolab Layout Sync for YOOtheme Pro needs ' . implode(' and ', $problems) . '. Nothing was installed.', ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars($this->text('NEEDS', 'Yoolab Layout Sync for YOOtheme Pro needs %needed%. Nothing was installed.', ['%needed%' => $needed]), ENT_QUOTES, 'UTF-8'),
             'error',
         );
 
@@ -104,7 +109,26 @@ return new class () implements InstallerScriptInterface {
         $oldest = min(array_keys(self::JOOMLA));
         $minimum = self::JOOMLA[$line] ?? ($line < $oldest ? self::JOOMLA[$oldest] : null);
 
-        return $minimum !== null && version_compare($joomla, $minimum, '<') ? 'Joomla ' . $minimum . ' or newer (this site runs ' . $joomla . ')' : null;
+        return $minimum !== null && version_compare($joomla, $minimum, '<') ? $this->requirement('Joomla', $minimum, $joomla) : null;
+    }
+
+    private function requirement(string $product, string $minimum, string $version): string
+    {
+        return $this->text('REQUIREMENT', '%product% %minimum% or newer (this site runs %version%)', ['%product%' => $product, '%minimum%' => $minimum, '%version%' => $version]);
+    }
+
+    /**
+     * A message in the administrator's language. Joomla loads the package's .sys.ini files before it runs this script;
+     * without them it would show the bare key, so the English text stands in.
+     *
+     * @param array<string, string> $values
+     */
+    private function text(string $key, string $english, array $values): string
+    {
+        $key = 'PLG_SYSTEM_LAYOUTSYNC_' . $key;
+        $text = Text::_($key);
+
+        return strtr($text === $key ? $english : $text, $values);
     }
 
     public function postflight(string $type, InstallerAdapter $adapter): bool

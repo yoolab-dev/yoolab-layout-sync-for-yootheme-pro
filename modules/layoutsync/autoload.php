@@ -23,7 +23,7 @@ spl_autoload_register(static function (string $class): void {
     $classes = [
         'LayoutSync\\' => ['AgencyKeys', 'Change', 'ConflictGuard', 'Diff', 'Event', 'Guard', 'History', 'Http\\HistoryController', 'Items', 'Json', 'Kind',
             'Listener\\ClipboardListener', 'Listener\\ConfigSaveListener', 'Listener\\CustomizerListener', 'Listener\\PanelListener', 'Log', 'PageLayout',
-            'Platform', 'Restorer', 'Retention', 'SaveContext', 'Settings', 'Store', 'Target', 'Typed', 'WipeGuard'],
+            'Platform', 'Restorer', 'Retention', 'SaveContext', 'Settings', 'Store', 'Target', 'Texts', 'Translations', 'Typed', 'WipeGuard'],
         ...($joomla
             ? ['LayoutSync\\Joomla\\' => ['Console\\Command', 'Db', 'JoomlaPlatform', 'JoomlaStore', 'JoomlaTarget', 'Maintenance', 'Privacy', 'Recorder']]
             : ['LayoutSync\\Wordpress\\' => ['Cli', 'Maintenance', 'Privacy', 'Recorder', 'Schema', 'WordpressPlatform', 'WordpressTarget', 'WpdbStore']]),

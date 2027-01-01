@@ -1,0 +1,89 @@
+# Yoolab Layout Sync for YOOtheme Pro
+msgid ""
+msgstr ""
+"Project-Id-Version: Yoolab Layout Sync for YOOtheme Pro\n"
+"PO-Revision-Date: 2027-01-01 12:00+0000\n"
+"Last-Translator: Yoolab <hello@yoolab.dev>\n"
+"Language-Team: es_ES\n"
+"Language: es_ES\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: yoolab-layout-sync-for-yootheme-pro\n"
+
+msgid "Version history, restore and a concurrent-save guard for YOOtheme Pro settings, templates, library and page layouts. Not affiliated with YOOtheme GmbH."
+msgstr "Historial de versiones, restauración y protección contra guardados simultáneos para los ajustes, las plantillas, la biblioteca y los diseños de página de YOOtheme Pro. Sin vinculación con YOOtheme GmbH."
+
+msgid "Yoolab Layout Sync could not start. Your site and the customizer work as usual, but changes are not recorded until the plugin works again. The PHP error log has the reason; installing the plugin again usually repairs it."
+msgstr "Yoolab Layout Sync no ha podido iniciarse. Su sitio y el personalizador funcionan como siempre, pero los cambios no se registran hasta que el plugin vuelva a funcionar. El motivo figura en el registro de errores de PHP; volver a instalar el plugin suele solucionarlo."
+
+msgid "Yoolab Layout Sync for YOOtheme Pro does nothing: YOOtheme Pro is not the active theme."
+msgstr "Yoolab Layout Sync for YOOtheme Pro no hace nada: YOOtheme Pro no es el tema activo."
+
+msgid "Yoolab Layout Sync: the older copy was not deleted, because its uninstall.php could not be removed first and would delete your settings. Delete the folder wp-content/plugins/layout-sync by hand instead."
+msgstr "Yoolab Layout Sync: la copia antigua no se ha eliminado, porque no se ha podido quitar antes su archivo uninstall.php, que borraría sus ajustes. Elimine manualmente la carpeta wp-content/plugins/layout-sync."
+
+msgid "Yoolab Layout Sync for YOOtheme Pro: an older copy of this plugin (folder \"layout-sync\") is still active, so this copy waits. Keep this copy active, deactivate the older one, then delete it: your history and settings are kept."
+msgstr "Yoolab Layout Sync for YOOtheme Pro: todavía está activa una copia antigua de este plugin (carpeta «layout-sync»), por lo que esta copia espera. Mantenga esta copia activa, desactive la antigua y después elimínela: su historial y sus ajustes se conservan."
+
+msgid "This plugin keeps the earlier versions of your theme settings, templates, library items and pages. With each one it stores the date and the number of the account that made the change, never a name, an e-mail address or an IP address. The versions hold what your pages and templates held, so they can contain personal data you published."
+msgstr "Este plugin guarda las versiones anteriores de los ajustes del tema, las plantillas, los elementos de la biblioteca y las páginas. Con cada una almacena la fecha y el número de la cuenta que hizo el cambio, nunca un nombre, una dirección de correo electrónico ni una dirección IP. Las versiones contienen lo que contenían sus páginas y plantillas, por lo que pueden incluir datos personales que usted haya publicado."
+
+#, php-format
+msgid "When you change the design or a page of this site while signed in, we keep the earlier version with the date and the number of your account, so that it can be restored. We keep these entries for at least %1$d days. The last %2$d versions of each item, and versions that were given a name, are kept longer. We do not share them with anyone."
+msgstr "Cuando usted cambia el diseño o una página de este sitio con la sesión iniciada, guardamos la versión anterior con la fecha y el número de su cuenta, para poder restaurarla. Conservamos estos registros durante al menos %1$d días. Las últimas %2$d versiones de cada elemento y las versiones a las que se dio un nombre se conservan más tiempo. No los compartimos con nadie."
+
+msgid "Suggested text:"
+msgstr "Texto sugerido:"
+
+msgid "Last save of the theme settings"
+msgstr "Último guardado de los ajustes del tema"
+
+msgid "Date"
+msgstr "Fecha"
+
+msgid "Item"
+msgstr "Elemento"
+
+msgid "Action"
+msgstr "Acción"
+
+msgid "Changes to the site design (Yoolab Layout Sync)"
+msgstr "Cambios en el diseño del sitio (Yoolab Layout Sync)"
+
+msgid "Setting"
+msgstr "Ajuste"
+
+msgid "Template"
+msgstr "Plantilla"
+
+msgid "Library"
+msgstr "Biblioteca"
+
+msgid "All templates & library"
+msgstr "Todas las plantillas y la biblioteca"
+
+msgid "Page"
+msgstr "Página"
+
+msgid "added"
+msgstr "añadido"
+
+msgid "changed"
+msgstr "modificado"
+
+msgid "deleted"
+msgstr "eliminado"
+
+msgid "restored"
+msgstr "restaurado"
+
+msgid "many items removed"
+msgstr "muchos elementos eliminados"
+
+#, php-format
+msgid "Yoolab Layout Sync: %d history entry no longer says who made the change. The version itself was kept, so that it can still be restored."
+msgid_plural "Yoolab Layout Sync: %d history entries no longer say who made the change. The versions themselves were kept, so that they can still be restored."
+msgstr[0] "Yoolab Layout Sync: %d entrada del historial ya no indica quién hizo el cambio. La versión en sí se ha conservado, para que aún se pueda restaurar."
+msgstr[1] "Yoolab Layout Sync: %d entradas del historial ya no indican quién hizo el cambio. Las versiones en sí se han conservado, para que aún se puedan restaurar."

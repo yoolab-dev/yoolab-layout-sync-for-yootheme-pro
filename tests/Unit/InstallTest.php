@@ -31,6 +31,24 @@ it('refuses a Joomla database its tables cannot be created on', function (string
     'PostgreSQL, uninstall' => ['postgresql', 'uninstall', true],
 ]);
 
+it('refuses in the administrator\'s language', function (string $language, string $message) {
+    Factory::$server = 'postgresql';
+    Factory::$messages = [];
+    Factory::$texts = parse_ini_file(__DIR__ . "/../../build/joomla/language/{$language}/plg_system_layoutsync.sys.ini", false, INI_SCANNER_RAW);
+
+    try {
+        expect((require __DIR__ . '/../../build/joomla/script.php')->preflight('install', new InstallerAdapter()))->toBeFalse()
+            ->and(Factory::$messages)->toBe(["error: {$message}"]);
+    } finally {
+        Factory::$texts = [];
+    }
+})->with([
+    ['en-GB', 'Yoolab Layout Sync for YOOtheme Pro needs a MySQL or MariaDB database (this site uses postgresql). Nothing was installed.'],
+    ['pt-BR', 'O Yoolab Layout Sync for YOOtheme Pro requer um banco de dados MySQL ou MariaDB (este site usa postgresql). Nada foi instalado.'],
+    ['es-ES', 'Yoolab Layout Sync for YOOtheme Pro requiere una base de datos MySQL o MariaDB (este sitio usa postgresql). No se ha instalado nada.'],
+    ['de-DE', 'Yoolab Layout Sync for YOOtheme Pro benötigt eine MySQL- oder MariaDB-Datenbank (diese Website verwendet postgresql). Es wurde nichts installiert.'],
+]);
+
 it('hands both tables to WordPress when a network deletes a site', function () {
     $GLOBALS['wpdb'] = new wpdb();
 

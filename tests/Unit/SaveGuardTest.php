@@ -54,6 +54,20 @@ it('refuses a save from a tab that loaded older settings, with 409, and says who
         ->and(trim(substr($log, (int) strpos($log, '{'))))->toBe('{"plugin":"layoutsync","level":"WARN","event":"stale_save_refused","tab":"my-tab","last_author":2}');
 });
 
+it('refuses in the language of whoever saves', function (string $locale, string $start) {
+    $this->platform->locale = $locale;
+    saveGuardLog(fn() => ($this->save)($this->stale), $thrown);
+
+    expect($thrown)->toBeInstanceOf(Exception::class)
+        ->and($thrown->getCode())->toBe(409)
+        ->and($thrown->getMessage())->toStartWith($start);
+})->with([
+    ['pt_BR', 'Editor salvou as configurações do tema às 09:05 UTC, depois que'],
+    ['es-ES', 'Editor guardó los ajustes del tema a las 09:05 UTC, después de'],
+    ['de_AT', 'Editor hat die Theme-Einstellungen um 09:05 UTC gespeichert, nachdem'],
+    ['not a language', 'Editor saved the theme settings at 09:05 UTC, after'],
+]);
+
 it('still refuses when the name of the other person cannot be read, or nobody is recorded', function (callable $break) {
     $break($this->platform);
     saveGuardLog(fn() => ($this->save)($this->stale), $thrown);

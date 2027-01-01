@@ -46,13 +46,13 @@ function when(seconds) {
     return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 }
 
-/** type => title, for readable diff labels ("Headline 1" instead of "headline 1"). */
-function elementTitles() {
+/** type => title, for readable diff labels ("Headline 1" instead of "headline 1"), in the language of the customizer. */
+function elementTitles(translate) {
     const elements = yoo().builder?.elements ?? {};
     return Object.fromEntries(
         Object.entries(elements)
             .filter(([, element]) => typeof element?.title === 'string')
-            .map(([type, element]) => [type, element.title]),
+            .map(([type, element]) => [type, translate(element.title)]),
     );
 }
 
@@ -139,7 +139,7 @@ if (!registry || typeof yoo().http !== 'function') {
                         this.next = next;
                         this.wiped = wiped;
                     })
-                    .catch((e) => current() && (this.error = errorMessage(e)))
+                    .catch((e) => current() && (this.error = this.$t(errorMessage(e))))
                     .finally(() => current() && (this.loading = false));
             },
 
@@ -227,12 +227,12 @@ if (!registry || typeof yoo().http !== 'function') {
 
                 yoo()
                     .http('layout-sync/preview')
-                    .post({ id: e.id, side: e.side, titles: elementTitles() })
+                    .post({ id: e.id, side: e.side, titles: elementTitles((title) => this.$t(title)) })
                     .json((diff) => {
                         status.replaceChildren(this.diffList(diff));
                         confirm.removeAttribute('disabled');
                     })
-                    .catch((err) => status.replaceChildren(el('p', { class: 'uk-text-danger', text: errorMessage(err) })));
+                    .catch((err) => status.replaceChildren(el('p', { class: 'uk-text-danger', text: this.$t(errorMessage(err)) })));
 
                 confirm.addEventListener('click', () => {
                     setBusy(true);
@@ -247,7 +247,7 @@ if (!registry || typeof yoo().http !== 'function') {
                             this.loadHistory();
                         })
                         .catch((err) => {
-                            status.append(el('p', { class: 'uk-text-danger', 'data-layout-sync-failed': '', text: errorMessage(err) }));
+                            status.append(el('p', { class: 'uk-text-danger', 'data-layout-sync-failed': '', text: this.$t(errorMessage(err)) }));
                             setBusy(false);
                         });
                 });
@@ -261,7 +261,7 @@ if (!registry || typeof yoo().http !== 'function') {
                 const value = (text, cls) => el('span', { class: text ? cls : 'uk-text-muted', text: text || this.$t('(empty)') });
                 const rows = changes.map((c) =>
                     el('li', { 'data-change': c.op }, [
-                        el('div', { class: 'uk-text-small uk-text-emphasis', text: c.label }),
+                        el('div', { class: 'uk-text-small uk-text-emphasis', text: c.label === '(value)' ? this.$t(c.label) : c.label }),
                         el('div', { class: 'uk-text-small uk-text-break' }, [
                             ...(c.op === 'added' ? [] : [value(c.before, 'uk-text-danger'), ' → ']),
                             c.op === 'removed' ? el('span', { class: 'uk-text-muted', text: this.$t('removed') }) : value(c.after, 'uk-text-success'),
@@ -289,7 +289,7 @@ if (!registry || typeof yoo().http !== 'function') {
                     .http('layout-sync/label')
                     .post({ id: e.id, label })
                     .json(({ label: saved }) => (e.label = saved))
-                    .catch((err) => (this.error = errorMessage(err)));
+                    .catch((err) => (this.error = this.$t(errorMessage(err))));
             },
 
             // ---- settings ----
@@ -302,7 +302,7 @@ if (!registry || typeof yoo().http !== 'function') {
                         .http('layout-sync/settings')
                         .post({})
                         .json((settings) => (this.settings = settings))
-                        .catch((e) => (this.error = errorMessage(e)));
+                        .catch((e) => (this.error = this.$t(errorMessage(e))));
                 }
             },
 
@@ -314,7 +314,7 @@ if (!registry || typeof yoo().http !== 'function') {
                         this.settings = settings;
                         this.settingsNote = this.$t('Saved. Clipboard and conflict guard changes apply after a reload.');
                     })
-                    .catch((e) => (this.settingsNote = errorMessage(e)));
+                    .catch((e) => (this.settingsNote = this.$t(errorMessage(e))));
             },
 
             renderSettings(h) {

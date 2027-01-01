@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Brazilian Portuguese, Spanish and German.** The History panel, its restore dialog and settings, the clipboard, the
+  message of a refused save, the plugin options in Joomla, the notices, the privacy texts in WordPress and the answers
+  of both consoles now appear in the administrator's language, and so do the messages of the Joomla installer. Other
+  regions of these languages (Portugal, Mexico, Austria) get the same texts in the customizer and on WordPress, and
+  every other language stays in English.
+
+### Changed
+
+- The list of changes before a restore names the elements in the language of the customizer, as the builder does.
+- The note about dynamic content after a paste says "1 binding" or "2 bindings", no longer "binding(s)".
+
 ## [0.5.1] - 2026-12-31
 
 ### Changed

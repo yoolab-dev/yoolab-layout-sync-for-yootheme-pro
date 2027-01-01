@@ -5,7 +5,7 @@
     <authorEmail>hello@yoolab.dev</authorEmail>
     <authorUrl>https://yoolab.dev</authorUrl>
     <version>{{VERSION}}</version>
-    <description>Version history, restore and a concurrent-save guard for YOOtheme Pro settings, templates, library and article layouts. Not affiliated with YOOtheme GmbH.</description>
+    <description>PLG_SYSTEM_LAYOUTSYNC_XML_DESCRIPTION</description>
     <creationDate>{{DATE}}</creationDate>
     <copyright>(C) 2026 Yoolab</copyright>
     <license>MIT</license>
@@ -25,17 +25,17 @@
     <config>
         <fields name="params">
             <fieldset name="basic">
-                <field name="keep" type="number" label="Keep at least this many versions per item" default="50" min="5" max="1000" filter="integer"/>
-                <field name="days" type="number" label="...and every version of the last N days" default="90" min="1" max="3650" filter="integer"/>
-                <field name="clipboard" type="radio" label="Copy and paste between pages and sites" default="1" layout="joomla.form.field.radio.switcher">
+                <field name="keep" type="number" label="PLG_SYSTEM_LAYOUTSYNC_KEEP" default="50" min="5" max="1000" filter="integer"/>
+                <field name="days" type="number" label="PLG_SYSTEM_LAYOUTSYNC_DAYS" default="90" min="1" max="3650" filter="integer"/>
+                <field name="clipboard" type="radio" label="PLG_SYSTEM_LAYOUTSYNC_CLIPBOARD" default="1" layout="joomla.form.field.radio.switcher">
                     <option value="0">JNO</option>
                     <option value="1">JYES</option>
                 </field>
-                <field name="guard" type="radio" label="Refuse saves from a customizer tab with outdated settings" default="1" layout="joomla.form.field.radio.switcher">
+                <field name="guard" type="radio" label="PLG_SYSTEM_LAYOUTSYNC_GUARD" default="1" layout="joomla.form.field.radio.switcher">
                     <option value="0">JNO</option>
                     <option value="1">JYES</option>
                 </field>
-                <field name="delete_on_uninstall" type="radio" label="Delete the history when the plugin is uninstalled" default="0" layout="joomla.form.field.radio.switcher">
+                <field name="delete_on_uninstall" type="radio" label="PLG_SYSTEM_LAYOUTSYNC_DELETE" default="0" layout="joomla.form.field.radio.switcher">
                     <option value="0">JNO</option>
                     <option value="1">JYES</option>
                 </field>
@@ -48,6 +48,7 @@
         <folder>src</folder>
         <folder>sql</folder>
         <folder>modules</folder>
+        <folder>language</folder>
         <folder>vendor</folder>
         <filename>LICENSE</filename>
         <filename>NOTICE</filename>

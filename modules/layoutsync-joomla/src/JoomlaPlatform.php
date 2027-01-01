@@ -77,6 +77,11 @@ final class JoomlaPlatform implements Platform
         return Typed::string($user->name ?: $user->username);
     }
 
+    public function locale(): string
+    {
+        return Factory::getApplication()->getLanguage()->getTag();
+    }
+
     public function loadSettings(): array
     {
         return Db::pluginParams();

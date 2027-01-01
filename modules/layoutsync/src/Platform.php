@@ -17,6 +17,9 @@ interface Platform
 
     public function userName(int $id): string;
 
+    /** The current user's language, like `pt_BR` or `pt-BR`. */
+    public function locale(): string;
+
     /** The site's public root URL with a trailing slash, for absolute media URLs in the clipboard. */
     public function siteRoot(): string;
 
