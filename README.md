@@ -233,6 +233,12 @@ tests/e2e/upgrade.sh               # over the last release (FROM=0.5.0), then an
 - **Three browsers.** `BROWSER=firefox` and `BROWSER=webkit` need `PLAYWRIGHT_CLI` set to a program that drives that
   browser with playwright-cli's commands.
 
+**Languages.** English is the source and the fallback; Brazilian Portuguese, Spanish and German ship with the plugin. The
+panel, the clipboard, the refused save and both consoles are in `modules/layoutsync/languages/<locale>.json` (the English
+text is the key), what only WordPress shows in `build/wordpress/languages/` (after a change: `msgfmt -c -o <name>.mo
+<name>.po`), what only Joomla shows in `build/joomla/language/`. `tests/Unit/TextsTest.php` fails when a text lacks a
+translation.
+
 CI (`.github/workflows/ci.yml`) runs the static checks, unit tests and the build, the unit tests on the newest PHP, and
 the mutation tests; the e2e suites need YOOtheme Pro (commercial) and stay local. Actions are pinned by SHA.
 

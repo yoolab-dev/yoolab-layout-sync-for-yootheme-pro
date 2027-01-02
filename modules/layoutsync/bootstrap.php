@@ -27,6 +27,8 @@ return [
             Listener\CustomizerListener::class => '@handle',
             Listener\PanelListener::class => '@handle',
             Listener\ClipboardListener::class => '@handle',
+            // After the platform has set YOOtheme's own texts, before they go to the browser (-20).
+            Translations::class => ['@handle', -10],
         ],
         // First filter: the guard runs before YOOtheme's own filters and before anything is written.
         'config.save' => [Listener\ConfigSaveListener::class => ['@handle', 100]],

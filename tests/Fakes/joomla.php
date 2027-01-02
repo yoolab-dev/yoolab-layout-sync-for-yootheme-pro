@@ -17,6 +17,19 @@ namespace Joomla\Database {
     }
 }
 
+namespace Joomla\CMS\Language {
+    if (!class_exists(Text::class)) {
+        class Text
+        {
+            /** Joomla gives the key back when no language file has it. */
+            public static function _(string $key): string
+            {
+                return \Joomla\CMS\Factory::$texts[$key] ?? $key;
+            }
+        }
+    }
+}
+
 namespace Joomla\CMS\Installer {
     if (!interface_exists(InstallerScriptInterface::class)) {
         interface InstallerScriptInterface {}
@@ -95,6 +108,9 @@ namespace Joomla\CMS {
             public static array $calls = [];
 
             public static ?object $database = null;
+
+            /** What Joomla's language files hold: key => text. */
+            public static array $texts = [];
 
             public static function getApplication(): object
             {

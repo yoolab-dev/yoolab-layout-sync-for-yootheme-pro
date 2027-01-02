@@ -36,6 +36,8 @@ const site = () => window.yootheme?.customizer?.layoutSyncClipboard ?? {};
 
 let pointer = null; // DOM element under the pointer
 let disabled = false;
+// YOOtheme's translator ($t of any Vue instance), from registerTab() on; English until then.
+let translate = (text, values = {}) => text.replace(/%(\w+)%/g, (all, key) => values[key] ?? all);
 
 // ---- helpers -------------------------------------------------------------------------------
 
@@ -102,7 +104,7 @@ function rank(node) {
 }
 
 function title(builder, node) {
-    return node.name || builder?.type?.(node)?.title || node.type;
+    return node.name || translate(builder?.type?.(node)?.title || node.type);
 }
 
 function walk(node, fn) {
@@ -212,11 +214,11 @@ function envelope(node) {
 async function checkPaste(builder, data) {
     const unknown = new Set();
     walk(data.node, (n) => (!isInherited(n.type) && builder.exists(n)) || unknown.add(n.type));
-    if (unknown.size) return `Cannot paste: this site has no ${[...unknown].join(', ')} element.`;
+    if (unknown.size) return translate('Cannot paste: this site has no %types% element.', { types: [...unknown].join(', ') });
 
     if (newer(data.yootheme, site().version)) {
-        const ok = await confirmDialog(`Copied from YOOtheme ${data.yootheme}; this site runs ${site().version}. Paste anyway?`);
-        if (!ok) return 'Paste cancelled.';
+        const ok = await confirmDialog(translate('Copied from YOOtheme %from%; this site runs %here%. Paste anyway?', { from: data.yootheme, here: site().version }));
+        if (!ok) return translate('Paste cancelled.');
     }
     return '';
 }
@@ -225,9 +227,9 @@ function afterPaste(builder, data) {
     let bound = 0;
     walk(data.node, (n) => n.source && bound++);
     const host = hostOf(data.source);
-    const from = host ? ` from ${host}` : '';
-    notify(`Pasted: ${title(builder, data.node)}${from}`, 'success');
-    if (bound) notify(`${bound} dynamic content binding(s) came along; check they match this site.`, 'warning');
+    const pasted = title(builder, data.node);
+    notify(host ? translate('Pasted: %title% from %host%', { title: pasted, host }) : translate('Pasted: %title%', { title: pasted }), 'success');
+    if (bound) notify(translate(bound === 1 ? '%n% dynamic content binding came along; check it matches this site.' : '%n% dynamic content bindings came along; check they match this site.', { n: bound }), 'warning');
 }
 
 function prepare(data) {
@@ -257,10 +259,10 @@ function onCopy(event) {
     try {
         event.clipboardData.setData('text/plain', JSON.stringify(envelope(node)));
     } catch (e) {
-        return notify(`Cannot copy: ${e.message}`, 'danger');
+        return notify(translate('Cannot copy: %reason%', { reason: translate(e.message) }), 'danger');
     }
     event.preventDefault();
-    notify(`Copied: ${title(builder, node)}`, 'success');
+    notify(translate('Copied: %title%', { title: title(builder, node) }), 'success');
 }
 
 async function onPaste(event) {
@@ -270,7 +272,7 @@ async function onPaste(event) {
     event.preventDefault();
 
     const hovered = current();
-    if (!hovered) return notify('Hover over the place to paste, then press Ctrl/Cmd+V.', 'warning');
+    if (!hovered) return notify(translate('Hover over the place to paste, then press Ctrl/Cmd+V.'), 'warning');
     const { node: target, builder } = hovered;
 
     try {
@@ -278,7 +280,7 @@ async function onPaste(event) {
         if (error) return notify(error, 'warning');
 
         const insert = placement(builder, target, data.node);
-        if (!insert) return notify(`${title(builder, data.node)} cannot go inside ${title(builder, target)}.`, 'warning');
+        if (!insert) return notify(translate('%title% cannot go inside %target%.', { title: title(builder, data.node), target: title(builder, target) }), 'warning');
 
         const node = prepare(data);
         insert();
@@ -287,7 +289,7 @@ async function onPaste(event) {
         // The builder API changed under us: stop instead of half-inserting on every paste.
         console.error('[layout-sync] paste failed', e);
         disable('paste failed (YOOtheme changed its builder?)');
-        notify('Paste failed; the Layout Sync clipboard is off until the page is reloaded.', 'danger');
+        notify(translate('Paste failed; the Layout Sync clipboard is off until the page is reloaded.'), 'danger');
     }
 }
 
@@ -295,7 +297,7 @@ function onPointerOver(event) {
     pointer = event.target;
     if (!disabled && insideBuilder(pointer) && !storage(HINT_KEY)) {
         storage(HINT_KEY, '1');
-        notify('Tip: hover any section, row or element and press Ctrl/Cmd+C to copy it. Paste it with Ctrl/Cmd+V on any page or site with Layout Sync.');
+        notify(translate('Tip: hover any section, row or element and press Ctrl/Cmd+C to copy it. Paste it with Ctrl/Cmd+V on any page or site with Layout Sync.'));
     }
 }
 
@@ -314,7 +316,7 @@ const ClipboardTab = {
             const data = parse(event.clipboardData?.getData('text/plain') ?? '');
             if (!data) {
                 this.data = null;
-                this.error = 'The clipboard holds no Layout Sync copy. Copy a node with Ctrl/Cmd+C first.';
+                this.error = translate('The clipboard holds no Layout Sync copy. Copy a node with Ctrl/Cmd+C first.');
                 return;
             }
             this.data = data;
@@ -322,7 +324,7 @@ const ClipboardTab = {
         async insert() {
             const { data, builder } = this;
             if (rank(data.node) !== 4) {
-                this.error = `${title(builder, data.node)} is not an element: close this and paste it in the builder by hovering where it should go and pressing Ctrl/Cmd+V.`;
+                this.error = translate('%title% is not an element: close this and paste it in the builder by hovering where it should go and pressing Ctrl/Cmd+V.', { title: title(builder, data.node) });
                 return;
             }
             try {
@@ -336,7 +338,7 @@ const ClipboardTab = {
                 afterPaste(builder, { ...data, node });
             } catch (e) {
                 console.error('[layout-sync] paste failed', e);
-                this.error = 'Paste failed: this YOOtheme version may not support the Layout Sync clipboard.';
+                this.error = translate('Paste failed: this YOOtheme version may not support the Layout Sync clipboard.');
             }
         },
     },
@@ -347,7 +349,7 @@ const ClipboardTab = {
                 {
                     ref: 'zone',
                     class: 'uk-textarea uk-text-center',
-                    attrs: { rows: 3, readonly: true, 'aria-label': 'Paste area', 'data-layout-sync-paste': '', placeholder: 'Click here and press Ctrl/Cmd+V to paste an element copied with Layout Sync (from this or another site).' },
+                    attrs: { rows: 3, readonly: true, 'aria-label': translate('Paste area'), 'data-layout-sync-paste': '', placeholder: translate('Click here and press Ctrl/Cmd+V to paste an element copied with Layout Sync (from this or another site).') },
                     on: { paste: this.onZonePaste },
                 },
                 [],
@@ -360,7 +362,7 @@ const ClipboardTab = {
             children.push(
                 h('div', { class: 'uk-flex uk-flex-middle uk-margin' }, [
                     h('div', { class: 'uk-flex-1' }, `${title(this.builder, this.data.node)}${from}`),
-                    h('button', { class: 'uk-button uk-button-primary', attrs: { type: 'button', 'data-layout-sync-insert': '' }, on: { click: this.insert } }, 'Insert'),
+                    h('button', { class: 'uk-button uk-button-primary', attrs: { type: 'button', 'data-layout-sync-insert': '' }, on: { click: this.insert } }, translate('Insert')),
                 ]),
             );
         }
@@ -376,7 +378,8 @@ function registerTab() {
         const bus = vm?.$events;
         if (typeof bus?.on === 'function') {
             clearInterval(timer);
-            bus.on('elementsModalTabs', ({ result = [] } = {}) => (disabled ? result : [...result, { name: 'clipboard', component: ClipboardTab }]));
+            if (typeof vm.$t === 'function') translate = (text, values) => vm.$t(text, values);
+            bus.on('elementsModalTabs', ({ result = [] } = {}) => (disabled ? result : [...result, { name: translate('clipboard'), component: ClipboardTab }]));
         } else if (++tries > 60) {
             clearInterval(timer);
             console.warn('[layout-sync] customizer event bus not found; the Clipboard tab is off (Ctrl/Cmd+C/V still work).');

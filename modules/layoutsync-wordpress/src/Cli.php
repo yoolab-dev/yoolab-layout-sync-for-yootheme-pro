@@ -8,6 +8,7 @@ use LayoutSync\Kind;
 use LayoutSync\Restorer;
 use LayoutSync\Retention;
 use LayoutSync\Store;
+use LayoutSync\Texts;
 
 /**
  * Version history of YOOtheme settings, templates, library and page layouts.
@@ -16,11 +17,15 @@ use LayoutSync\Store;
  */
 final class Cli
 {
+    private readonly Texts $texts;
+
     public function __construct(
         private readonly Store $store,
         private readonly Restorer $restorer,
         private readonly WordpressPlatform $platform,
-    ) {}
+    ) {
+        $this->texts = new Texts($platform->locale());
+    }
 
     /**
      * Lists recorded changes, newest first.
@@ -44,7 +49,7 @@ final class Cli
      */
     public function list(array $args, array $assoc): void
     {
-        $kind = isset($assoc['kind']) ? (Kind::tryFrom($assoc['kind']) ?? \WP_CLI::error("unknown kind '{$assoc['kind']}'")) : null;
+        $kind = isset($assoc['kind']) ? (Kind::tryFrom($assoc['kind']) ?? \WP_CLI::error($this->texts->get("unknown kind '%s'", $assoc['kind']))) : null;
         $rows = array_map(fn($e) => [
             'id' => $e->id,
             'when' => gmdate('Y-m-d H:i:s', $e->createdAt),
@@ -77,7 +82,7 @@ final class Cli
     {
         $preview = $this->restorer->preview((int) $args[0], isset($assoc['before']) ? 'before' : 'after');
         if ($preview['changes'] === []) {
-            \WP_CLI::success('No difference: the live value already matches.');
+            \WP_CLI::success($this->texts->get('No difference: the live value already matches.'));
 
             return;
         }
@@ -85,7 +90,7 @@ final class Cli
             \WP_CLI::line("[{$c['op']}] {$c['label']}: {$c['before']} → {$c['after']}");
         }
         if ($preview['total'] > count($preview['changes'])) {
-            \WP_CLI::line('… and ' . ($preview['total'] - count($preview['changes'])) . ' more');
+            \WP_CLI::line($this->texts->get('… and %d more', $preview['total'] - count($preview['changes'])));
         }
     }
 
@@ -105,20 +110,20 @@ final class Cli
      */
     public function restore(array $args, array $assoc): void
     {
-        $event = $this->store->get((int) $args[0]) ?? \WP_CLI::error("event {$args[0]} not found");
+        $event = $this->store->get((int) $args[0]) ?? \WP_CLI::error($this->texts->get('event %s not found', $args[0]));
         $allowed = $this->platform->canRestore($event);
         if (!$allowed) {
-            \WP_CLI::error('Insufficient rights (run with --user=<admin>).');
+            \WP_CLI::error($this->texts->get('Insufficient rights (run with --user=<admin>).'));
         }
 
         try {
             $restored = $this->restorer->restore((int) $event->id, $this->platform->currentUser(), isset($assoc['before']) ? 'before' : 'after');
         } catch (\DomainException $e) {
-            \WP_CLI::error($e->getMessage());
+            \WP_CLI::error($this->texts->get($e->getMessage()));
         }
         $restored === null
-            ? \WP_CLI::success('Nothing to do: the live value already matches.')
-            : \WP_CLI::success("Restored {$event->kind->value} '{$event->name}' (event {$restored->id}; undo with: restore {$restored->id} --before).");
+            ? \WP_CLI::success($this->texts->get('Nothing to do: the live value already matches.'))
+            : \WP_CLI::success($this->texts->get("Restored %s '%s' (event %d; undo with: %s).", $event->kind->value, $event->name, (int) $restored->id, "restore {$restored->id} --before"));
     }
 
     /**
@@ -136,9 +141,9 @@ final class Cli
      */
     public function label(array $args): void
     {
-        $this->store->get((int) $args[0]) ?? \WP_CLI::error("event {$args[0]} not found");
+        $this->store->get((int) $args[0]) ?? \WP_CLI::error($this->texts->get('event %s not found', $args[0]));
         $this->store->label((int) $args[0], trim($args[1]) === '' ? null : trim($args[1]));
-        \WP_CLI::success('Labelled.');
+        \WP_CLI::success($this->texts->get('Labelled.'));
     }
 
     /**
@@ -146,6 +151,6 @@ final class Cli
      */
     public function prune(): void
     {
-        \WP_CLI::success('Pruned ' . Retention::run($this->store, $this->platform, time()) . ' event(s).');
+        \WP_CLI::success($this->texts->get('Pruned %d event(s).', Retention::run($this->store, $this->platform, time())));
     }
 }

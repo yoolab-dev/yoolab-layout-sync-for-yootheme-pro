@@ -56,6 +56,13 @@ final class MemoryPlatform implements Platform
         return $this->names[$id] ?? '';
     }
 
+    public string $locale = 'en_GB';
+
+    public function locale(): string
+    {
+        return $this->locale;
+    }
+
     /** @var array<mixed> */
     public array $settings = [];
 

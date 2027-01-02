@@ -11,6 +11,7 @@ const XSS = '<img src=x onerror=alert(1)>';
 
 function load({ notify = [], confirms = [], storageThrows = false } = {}) {
     const listeners = {};
+    const ticks = [];
     const window = {
         yootheme: {
             customizer: { layoutSyncClipboard: { version: '5.0.58', root: 'https://target.test/' } },
@@ -38,13 +39,13 @@ function load({ notify = [], confirms = [], storageThrows = false } = {}) {
             querySelectorAll: () => [],
             activeElement: null,
         },
-        setInterval: () => 0,
+        setInterval: (run) => (ticks.push(run), 0),
         clearInterval() {},
         URL,
     };
     vm.createContext(context);
     vm.runInContext(SOURCE, context);
-    return { ctx: context, listeners, notify, confirms };
+    return { ctx: context, listeners, notify, confirms, ticks };
 }
 
 const envelope = (node, extra = {}) => JSON.stringify({ format: 'layout-sync/clipboard', v: 1, yootheme: '5.0.58', source: 'https://source.test/', node, ...extra });
@@ -145,4 +146,21 @@ test('an element item pastes only into its own element type', () => {
 test('blocked localStorage does not throw on pointer moves', () => {
     const { listeners } = load({ storageThrows: true });
     assert.doesNotThrow(() => listeners.pointerover({ target: { closest: () => ({}) } }));
+});
+
+test('messages use the translator of the customizer once it has started', () => {
+    const notify = [];
+    const { ctx, ticks } = load({ notify });
+    const data = ctx.parse(envelope({ type: 'section', name: '100 %' }));
+    ctx.afterPaste(builder(), data);
+
+    const tabs = [];
+    const $t = (text, values) => `<${text}|${JSON.stringify(values ?? {})}>`;
+    ctx.document.querySelector = () => ({ __vue__: { $t, $events: { on: (name, fn) => tabs.push(...fn()) } } });
+    ticks.forEach((run) => run());
+    ctx.afterPaste(builder(), data);
+
+    assert.equal(notify[0].message, 'Pasted: 100 % from source.test');
+    assert.equal(notify[1].message, ctx.esc('<Pasted: %title% from %host%|{"title":"100 %","host":"source.test"}>'));
+    assert.equal(tabs[0].name, '<clipboard|{}>');
 });

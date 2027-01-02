@@ -10,6 +10,7 @@ use LayoutSync\Log;
 use LayoutSync\Platform;
 use LayoutSync\SaveContext;
 use LayoutSync\Settings;
+use LayoutSync\Texts;
 use YOOtheme\Http\Exception;
 
 /**
@@ -63,9 +64,10 @@ final class ConfigSaveListener
     {
         // A name that cannot be read must not let a stale tab through.
         $who = $last !== null ? Guard::run('user name', fn(): string => $this->platform->userName($last['author']), '') : '';
-        $when = $last !== null ? gmdate('H:i', $last['time']) . ' UTC' : '';
-        $saved = $who !== '' ? "{$who} saved the theme settings at {$when}" : 'The theme settings were saved elsewhere';
+        $texts = new Texts(Guard::run('language', $this->platform->locale(...), ''));
 
-        return "{$saved}, after this tab was opened (or a version was restored). Reload the customizer to get those changes, then save again. Your unsaved changes stay in this tab until you leave it.";
+        return $last !== null && $who !== ''
+            ? $texts->get('%s saved the theme settings at %s, after this tab was opened (or a version was restored). Reload the customizer to get those changes, then save again. Your unsaved changes stay in this tab until you leave it.', $who, gmdate('H:i', $last['time']) . ' UTC')
+            : $texts->get('The theme settings were saved elsewhere, after this tab was opened (or a version was restored). Reload the customizer to get those changes, then save again. Your unsaved changes stay in this tab until you leave it.');
     }
 }

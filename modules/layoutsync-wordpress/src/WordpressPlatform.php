@@ -52,6 +52,11 @@ final class WordpressPlatform implements Platform
         return $user ? Typed::string($user->display_name) : '';
     }
 
+    public function locale(): string
+    {
+        return determine_locale();
+    }
+
     public function loadSettings(): array
     {
         $raw = get_option(self::SETTINGS, []);
